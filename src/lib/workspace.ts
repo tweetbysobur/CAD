@@ -126,7 +126,7 @@ export async function serve(userId: string, projectId: string, command: string):
   const name = await openWorkspace(userId);
   await expectOk(await api("PUT", `/sprites/${name}/services/app`, {
     endpoint: { port: 8080, protocol: "http" }, restart: "always",
-    process: { argv: ["/bin/bash", "-lc", `cd "$1" && export PORT=8080 NODE_ENV=production && exec bash -c "$2"`, "cad", folder(projectId), command] },
+    process: { argv: ["/bin/bash", "-lc", `cd "$1" && export PORT=8080 NODE_ENV=production && exec bash -c "$2" > "$1.log" 2>&1`, "cad", folder(projectId), command] },
   }), "start the app");
   await expectOk(await api("POST", `/sprites/${name}/services/app/restart`, {}), "start the app");
   const sprite = (await (await expectOk(await api("GET", `/sprites/${name}`), "be opened")).json()) as { url?: string };

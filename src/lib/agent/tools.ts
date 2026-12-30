@@ -154,14 +154,14 @@ export const TOOLS: Record<string, Tool> = {
     show: (o) => ({ detail: `$ ${o.command}\n${o.output}`.trim(), problem: o.exit_code === 0 ? undefined : o.exit_code === null ? "It did not finish" : `Exit code ${o.exit_code}` }),
   }),
   start_app: tool({
-    description: "Start the built app and keep it running. The command must serve on port 8080 and address 0.0.0.0, for example: npx next start -p 8080 -H 0.0.0.0. It then loads a page, checks that its styles really load, and gives you the real reply.",
+    description: "Start the built app and keep it running. The command must serve on port 8080 and address 0.0.0.0, for example: npx next start -p 8080 -H 0.0.0.0. It then loads a page, checks that its styles really load, and gives you the real reply, or the server log when it fails. Call it again to restart the app. Never start, stop or kill a server with run_command.",
     needs: "workspace",
     timeoutMs: 120_000,
     input: z.object({ command: z.string().min(3).max(1000), check_path: z.string().regex(/^\/[\w\-./?=&%]*$/).default("/") }),
     label: () => "Starting the app",
     run: async (i, c) => {
       const url = await serve(c.userId, c.projectId!, i.command);
-      const check = await run(c.userId, c.projectId!, `for n in $(seq 25); do code=$(curl -s -m 10 -o /tmp/page -w '%{http_code}' 'http://localhost:8080${i.check_path}'); [ "$code" != 000 ] && break; sleep 1; done; echo "HTTP $code"; head -c 1500 /tmp/page; [ "$code" -ge 200 ] && [ "$code" -lt 400 ]`, 90, c.signal);
+      const check = await run(c.userId, c.projectId!, `for n in $(seq 25); do code=$(curl -s -m 10 -o /tmp/page -w '%{http_code}' 'http://localhost:8080${i.check_path}'); [ "$code" != 000 ] && break; sleep 1; done; echo "HTTP $code"; head -c 1500 /tmp/page; [ "$code" -ge 200 ] && [ "$code" -lt 400 ] || { echo; echo "Server log:"; tail -n 25 "$PWD.log"; }; [ "$code" -ge 200 ] && [ "$code" -lt 400 ]`, 90, c.signal);
       const styles = check.exitCode === 0 ? await run(c.userId, c.projectId!, `node -e '${STYLE_CHECK}' '${i.check_path}'`, 60, c.signal) : undefined;
       if (check.exitCode === 0) await query("UPDATE projects SET app_url = $3 WHERE id = $1 AND user_id = $2", [c.projectId, c.userId, url]);
       return { works: check.exitCode === 0, styled: styles?.exitCode === 0, styles: styles?.output, reply: check.output };

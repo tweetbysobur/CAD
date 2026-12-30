@@ -12,9 +12,21 @@ The repository was empty. Nothing to reuse, no debt.
 | 2 Agent and model gateway | CAD takes instructions, reasons and uses tools | Done. Resume after a restart is missing |
 | 3 Learning | CAD reads real repositories and gives traceable rules | Done. Read 8 real repositories and gave 33 rules, each with links |
 | 4 Memory | The right rules reach each task | Started: search, correction, source, confidence |
-| 5 Execution | CAD runs real commands in a Sprite | Next |
-| 6 Building | An idea becomes documents, code and checks | Hack-mas, main milestone |
+| 5 Execution | CAD runs real commands in a Sprite | Done |
+| 6 Building | An idea becomes documents, code and checks | Works for a small app. See the trial builds below |
 | 7 Figma, 8 Telegram, 9 more models, 10 MCP, 11 production | | After Hack-mas |
+
+## Trial builds, 30 December 2026
+All four had the goal "A task management SaaS for small teams" and were then used in a browser.
+
+| Build | Result | What it changed in CAD |
+| --- | --- | --- |
+| 1 | Failed after 90 turns, on damaged files | Syntax check on every write, one file for each write, another model |
+| 2 | Finished in 9 minutes. Worked, but had no styles | Unread files are not replaced. Styles are checked when the app starts |
+| 3 | Finished in 4 minutes. Broke when CAD rebuilt under the running server | The app starts again after each build |
+| 4 | Finished in 7 minutes. Adding, moving and reloading tasks work, on desktop and phone | The server log is shown when a start fails |
+
+The apps are first versions. None has teams or billing, and builds 3 and 4 have no sign in.
 
 ## Risks
 | Risk | Answer |
