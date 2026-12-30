@@ -3,9 +3,9 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { startRun } from "@/lib/agent/run";
 import { register, type User } from "@/lib/auth";
-import { getFile, getPicture, listCommands, listFiles, listPictures, look } from "@/lib/building";
+import { getFile, getPicture, listCommands, listFiles, listPictures, look, saveFile, syncFiles } from "@/lib/building";
 import { ModelError, type Reply, type Request } from "@/lib/model/gateway";
-import { createProject, getProject, listTasks } from "@/lib/projects";
+import { createProject, getProject, listTasks, listProjects } from "@/lib/projects";
 import { stateRule } from "@/lib/rules";
 import { transcript } from "@/lib/transcript";
 import { inside, run, spriteFor, needsAppPaused } from "@/lib/workspace";
@@ -151,6 +151,28 @@ describe("building", () => {
   it("knows which commands may touch the app's data or files", () => {
     for (const c of ["npm run build", "node scripts/seed.mjs", "rm -rf data/db", "npx tsx src/clean.ts", "npx next dev -p 3000", "npm run migrate"]) expect(needsAppPaused(c), c).toBe(true);
     for (const c of ["npx tsc --noEmit", "npx vitest run", "curl -s localhost:8080/api/x", "grep -n label docs/DESIGN.md", "npm install zod"]) expect(needsAppPaused(c), c).toBe(false);
+  });
+  it("keeps a project's work in that project, even when another one looks alike", async () => {
+    const [old, project] = [await createProject(ada.id, "Shop one", "A shop"), await createProject(ada.id, "Shop two", "A shop")];
+    const { model, seen } = script({ toolCalls: [call("open_project", { project_id: old.id }), call("create_project", { name: "Third", goal: "A shop" }), call("write_file", { path: "a.ts", content: "export {}", rules: [] })] }, { text: "ok" });
+    onCommand = { "a.ts": "export {}" };
+    await (await startRun(ada.id, "Build it", { projectId: project.id }, model)).finished;
+    expect(seen[1]!.messages.slice(-3, -1).every((m) => m.content.includes("belongs to the project that is open"))).toBe(true);
+    expect([(await listFiles(ada.id, old.id)).length, (await listFiles(ada.id, project.id)).length]).toEqual([0, 1]);
+    expect((await listProjects(ada.id)).some((p) => p.name === "Third")).toBe(false);
+  });
+  it("puts saved files back into a new workspace, and never drops them because it is empty", async () => {
+    const project = await createProject(ada.id, "Lost", "Workspace replaced");
+    await saveFile(ada.id, project.id, "a.ts", "const kept = 1;", []);
+    await syncFiles(ada.id, project.id);
+    expect((await getFile(ada.id, project.id, "a.ts"))!.content).toBe("const kept = 1;");
+    const writes = () => calls.filter((c) => c.url.includes("/fs/write") && c.url.includes(project.id) && c.body === "const kept = 1;").length;
+    const { model, seen } = script({ toolCalls: [call("run_command", { command: "ls", purpose: "Look around" }), call("run_command", { command: "ls", purpose: "Look again" })] }, { text: "ok" });
+    onCommand = { "a.ts": "const kept = 1;" };
+    await (await startRun(ada.id, "go on", { projectId: project.id }, model)).finished;
+    expect(writes()).toBe(1);
+    expect(seen[1]!.messages.at(-2)!.content).toContain("put 1 saved files back");
+    expect(seen[1]!.messages.at(-1)!.content).not.toContain("saved files back");
   });
   it("keeps pictures for their owner only, and takes nothing but pictures from the workspace", async () => {
     const project = await createProject(ada.id, "Look", "Pictures");

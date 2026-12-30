@@ -43,6 +43,12 @@ function measure(phone) {
     const a = light(over(front, back)), b = light(back), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     if (ratio < (size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700) ? 3 : 4.5)) weak.push(name(e) + " " + ratio.toFixed(1) + ":1");
   }
+  for (const e of shown.filter((e) => e.placeholder && !e.value)) {
+    const back = behind(e), s = getComputedStyle(e, "::placeholder"); if (!back) continue;
+    const front = rgba(s.color); front[3] *= Number(s.opacity);
+    const a = light(over(front, back)), b = light(back), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    if (ratio < 4.5) weak.push('hint text "' + e.placeholder.slice(0, 30) + '" ' + ratio.toFixed(1) + ":1");
+  }
   say(weak, "Text with too little contrast"); say(small, "Text under 12px"); say(hidden, "Text that stays invisible after scrolling");
   const controls = shown.filter((e) => e.matches("button,a[href],input:not([type=hidden]),select,textarea,[role=button]"));
   if (phone) say(controls.filter((e) => { const r = e.getBoundingClientRect(); return getComputedStyle(e).display !== "inline" && !["checkbox", "radio"].includes(e.type) && r.height < 40; }).map((e) => name(e) + " " + Math.round(e.getBoundingClientRect().height) + "px"), "Controls under 40px high on a phone");

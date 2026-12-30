@@ -17,7 +17,7 @@ The repository was empty. Nothing to reuse, no debt.
 | 7 Figma, 8 Telegram, 9 more models, 10 MCP, 11 production | | After Hack-mas |
 
 ## Trial builds, 30 December 2026
-Builds 1 to 4 had the goal "A task management SaaS for small teams". Builds 5 to 7 were landing pages for a crypto wallet. All were then used in a browser.
+Builds 1 to 4 had the goal "A task management SaaS for small teams". Builds 5 to 7 and 9 were landing pages for a crypto wallet. All were then used in a browser.
 
 | Build | Result | What it changed in CAD |
 | --- | --- | --- |
@@ -28,7 +28,8 @@ Builds 1 to 4 had the goal "A task management SaaS for small teams". Builds 5 to
 | 5 | Finished in 2 minutes. The browser check gave no result | The check is sent as a file, and the browser has a font |
 | 6 | Finished in 3 minutes. The check found two flaws and CAD fixed them. Plain design | Bolder design rules, and no talk about design on the page |
 | 7 | Finished in 4 minutes. A mark and colour of its own. The main button looked like plain text | The check finds such buttons, colliding text, and links that lead nowhere |
-| 8 | "Build a task management SaaS", finished in 8 minutes. Sign up, projects, tasks and filters work. A second customer cannot open the first one's project | The check finds fields that touch their labels. A clean up script damaged the app's database, so the app now stops while a command may open it |
+| 8 | "Build a task management SaaS". CAD chose an older, unfinished project with a longer goal, whose folder was empty, and wrote the app there in 8 minutes. Sign up, projects, tasks and filters work. A second customer cannot open the first one's project | The check finds fields that touch their labels. A clean up script damaged the app's database, so the app now stops while a command may open it. A conversation now stays in its project, and saved files return when a workspace was replaced |
+| 9 | Another wallet page, finished in 7 minutes. Its own mark, pattern and colours. Hint text in the email field was too pale | The check measures hint text |
 
 The apps are first versions. None has teams or billing, and only build 8 has sign in.
 

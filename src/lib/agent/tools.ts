@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getFile, look, listCommands, listFiles, saveFile } from "../building";
+import { getFile, look, listCommands, listFiles, saveFile, restoreFiles } from "../building";
 import { one, query } from "../db";
 import type { ToolSpec } from "../model/gateway";
 import { addTasks, createProject, getProject, listProjects, listTasks, setTask } from "../projects";
@@ -55,6 +55,7 @@ export const TOOLS: Record<string, Tool> = {
     run: async (i, c) => {
       const project = await getProject(c.userId, i.project_id);
       if (!project) throw new ToolError("There is no such project.");
+      if (c.projectId && c.projectId !== project.id) throw new ToolError(STAY);
       await attach(c, project.id);
       return { opened: project.name, goal: project.goal, steps: await steps(c), files: (await listFiles(c.userId, project.id)).map((f) => f.path), last_commands: (await listCommands(c.userId, project.id, 5)).map((x) => ({ purpose: x.purpose, exit_code: x.exit_code })) };
     },
@@ -64,6 +65,7 @@ export const TOOLS: Record<string, Tool> = {
     input: z.object({ name: z.string().trim().min(1).max(80), goal: z.string().trim().min(3).max(1000) }),
     label: (i) => `Starting the project ${i.name}`,
     run: async (i, c) => {
+      if (c.projectId) throw new ToolError(STAY);
       const project = await createProject(c.userId, i.name, i.goal);
       await attach(c, project.id);
       return { created: project.name };
@@ -208,6 +210,7 @@ async function store(c: Context, given: string, content: string, ids: string[]):
   return path;
 }
 
+/** A conversation keeps its project, so work never lands where the person does not look for it. */
 async function attach(c: Context, projectId: string) {
   await query("UPDATE conversations SET project_id = $3 WHERE id = $1 AND user_id = $2", [c.conversationId, c.userId, projectId]);
   c.projectId = projectId;
@@ -216,6 +219,8 @@ const seenText = (o: { problems?: string[]; done?: string[]; notes?: string[] })
   o.problems && [...(o.done ?? []), o.problems.length ? `To improve:\n${o.problems.map((p) => `- ${p}`).join("\n")}` : "The browser found nothing to improve.", ...(o.notes ?? [])].join("\n");
 const steps = async (c: Context) => (await listTasks(c.userId, c.projectId!)).map((t) => ({ number: t.position, title: t.title, status: t.status, note: t.note }));
 
+const STAY = "This conversation belongs to the project that is open, so all work goes there. Build it there, even when another project looks alike. To work on another project, the person opens that project.";
+const checked = new WeakMap<Context, string>();
 const available = (t: Tool, c: Context) => !t.needs || (Boolean(c.projectId) && (t.needs === "project" || workspaceReady()));
 
 export const offered = (c: Context): ToolSpec[] =>
@@ -236,7 +241,16 @@ export async function useTool(name: string, args: string, c: Context, onStart: (
   let timer: NodeJS.Timeout | undefined;
   try {
     const limit = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new ToolError("This took too long and was given up.")), t.timeoutMs ?? 20_000); });
-    const output = await Promise.race([t.run(input.data, c), limit]);
+    const work = async () => {
+      let restored = 0;
+      if (t.needs === "workspace" && checked.get(c) !== c.projectId) {
+        restored = await restoreFiles(c.userId, c.projectId!, c.signal);
+        checked.set(c, c.projectId!);
+      }
+      const output = await t.run(input.data, c);
+      return restored && output && typeof output === "object" ? { ...output, workspace: `The workspace was new, so CAD put ${restored} saved files back. Installed packages and app data are not there. Install again.` } : output;
+    };
+    const output = await Promise.race([work(), limit]);
     const shown = t.show?.(output);
     return { ok: !shown?.problem, label, output: JSON.stringify(output), ...shown };
   } catch (error) {

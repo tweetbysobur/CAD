@@ -1,6 +1,6 @@
 import { one, query } from "./db";
 import type { Evidence } from "./rules";
-import { inspect, readWorkspaceFiles, type Step } from "./workspace";
+import { inspect, readWorkspaceFiles, type Step, writeFile } from "./workspace";
 
 export type Reason = { statement: string; evidence: Evidence[] };
 export type ProjectFile = { path: string; content: string; rules: Reason[]; updated_at: Date };
@@ -34,11 +34,21 @@ export async function look(userId: string, projectId: string, path: string, step
   return seen;
 }
 
+/** Puts the kept files back when the workspace has none of them, which happens when it was replaced. Says how many. */
+export async function restoreFiles(userId: string, projectId: string, signal?: AbortSignal): Promise<number> {
+  const files = await query<{ path: string; content: string }>("SELECT path, content FROM project_files WHERE user_id = $1 AND project_id = $2", [userId, projectId]);
+  if (!files.length || (await readWorkspaceFiles(userId, projectId, files.map((f) => f.path), signal)).size) return 0;
+  for (let i = 0; i < files.length; i += 8) await Promise.all(files.slice(i, i + 8).map((f) => writeFile(userId, projectId, f.path, f.content, signal)));
+  return files.length;
+}
+
 /** Commands can change files too. This brings the stored copies up to date with the workspace. */
 export async function syncFiles(userId: string, projectId: string): Promise<void> {
   const files = await query<{ path: string; content: string }>("SELECT path, content FROM project_files WHERE user_id = $1 AND project_id = $2", [userId, projectId]);
   if (!files.length) return;
   const now = await readWorkspaceFiles(userId, projectId, files.map((f) => f.path));
+  // Nothing at all means the workspace was replaced, not that the person's files were removed.
+  if (!now.size) return;
   for (const f of files) {
     const text = now.get(f.path);
     if (text === undefined) await query("DELETE FROM project_files WHERE user_id = $1 AND project_id = $2 AND path = $3", [userId, projectId, f.path]);
