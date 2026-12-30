@@ -38,8 +38,8 @@ export async function sharedProject(key: string) {
   const [files, tasks, commands, pictures, time] = await Promise.all([
     listFiles(p.user_id, p.id), listTasks(p.user_id, p.id), listCommands(p.user_id, p.id, 100),
     query<{ screen: string; taken_at: Date }>("SELECT screen, taken_at FROM project_pictures WHERE project_id = $1 ORDER BY screen DESC", [p.id]),
-    // The first run is the build. Later runs are changes.
-    one<{ seconds: number }>("SELECT extract(epoch FROM (SELECT max(created_at) FROM run_events WHERE run_id = r.id) - r.created_at)::int AS seconds FROM runs r JOIN conversations c ON c.id = r.conversation_id WHERE c.project_id = $1 AND r.status = 'done' ORDER BY r.created_at LIMIT 1", [p.id]),
+    // All the time CAD worked on it, changes after the first build included.
+    one<{ seconds: number | null }>("SELECT sum(extract(epoch FROM (SELECT max(created_at) FROM run_events e WHERE e.run_id = r.id) - r.created_at))::int AS seconds FROM runs r JOIN conversations c ON c.id = r.conversation_id WHERE c.project_id = $1 AND r.status <> 'running'", [p.id]),
   ]);
   const clean = files.map((f) => ({ path: f.path, rules: cleaned(f.rules, p.public_repos) }));
   const choices = new Map<string, Reason & { files: string[] }>();
@@ -50,7 +50,7 @@ export async function sharedProject(key: string) {
   }
   // First the rules this person wrote down, then counted habits, then what a visitor cannot follow to its source.
   const linked = (r: Reason) => (r.evidence.some((e) => e.url && e.label.startsWith("Written")) ? 2 : Number(r.evidence.some((e) => e.url)));
-  return { name: p.name, goal: p.goal, files: clean, tasks, commands: commands.reverse(), pictures, seconds: time?.seconds, choices: [...choices.values()].sort((a, b) => linked(b) - linked(a) || b.files.length - a.files.length) };
+  return { name: p.name, goal: p.goal, files: clean, tasks, commands: commands.reverse(), pictures, seconds: time?.seconds ?? undefined, choices: [...choices.values()].sort((a, b) => linked(b) - linked(a) || b.files.length - a.files.length) };
 }
 export async function sharedFile(key: string, path: string) {
   const p = await find(key);

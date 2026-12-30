@@ -37,7 +37,7 @@ export default async function Page({ params }: { params: Promise<{ key: string }
       <div className="mx-auto max-w-5xl space-y-14 px-4 py-12 sm:px-8 sm:py-16">
         {p.pictures.length > 0 && (
           <section className="space-y-5">
-            <h2 className="text-2xl">{p.name}, {minutes ? `${minutes} ${minutes === 1 ? "minute" : "minutes"} later` : "as built"}</h2>
+            <h2 className="text-2xl">{p.name}{minutes ? `, after ${minutes} ${minutes === 1 ? "minute" : "minutes"} of CAD's work` : ""}</h2>
             <div className="flex items-start gap-3 sm:gap-5">
               {p.pictures.map((x) => (
                 <img key={x.screen} src={`/example/${key}/picture/${x.screen}?at=${x.taken_at.getTime()}`} alt={`${p.name} on a ${x.screen === "phone" ? "phone" : "wide screen"}`}
