@@ -37,7 +37,9 @@ async function api(method: string, url: string, body?: unknown, signal?: AbortSi
 
 async function expectOk(response: Response, doing: string): Promise<Response> {
   if (response.ok) return response;
-  console.error("sprites api", doing, response.status, (await response.text()).slice(0, 500));
+  const reply = await response.text();
+  console.error("sprites api", doing, response.status, reply.slice(0, 500));
+  if (reply.includes('"free_plan_limit"')) throw new WorkspaceError("The workspace could not be created, because this Fly.io account has all the Sprites its plan allows. Delete one you do not need or change the plan, then ask again.");
   throw new WorkspaceError(`The workspace could not ${doing}. Fly.io answered with error ${response.status}.`);
 }
 
