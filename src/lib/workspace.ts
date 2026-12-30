@@ -157,9 +157,18 @@ export async function inspect(userId: string, projectId: string, path: string, s
   }
 }
 
-/** A running server breaks when a build replaces its files, so it starts again after one. */
-export async function restartApp(userId: string): Promise<void> {
-  await expectOk(await api("POST", `/sprites/${await openWorkspace(userId)}/services/app/restart`, {}), "start the app again");
+/** True for commands that may open the app's database or replace its built files. Too often is only a short wait. Too rarely loses data. */
+export const needsAppPaused = (command: string) =>
+  /pglite|\bdata\/|\bmigrat|\bseed|\bbuild\b|\b(node|tsx|bun|deno)\s|\b(next|run|vite|npm)\s+(dev|start|preview|serve)\b/i.test(command);
+
+/**
+ * Two programs that open one database file damage it, and a running server breaks when a build
+ * replaces its files. So the app stops for such work, and starts again however the work ends.
+ */
+export async function whileAppPaused<T>(userId: string, work: () => Promise<T>): Promise<T> {
+  const app = `/sprites/${await openWorkspace(userId)}/services/app`;
+  await expectOk(await api("POST", `${app}/stop`, {}), "pause the app");
+  try { return await work(); } finally { await expectOk(await api("POST", `${app}/start`, {}), "start the app again"); }
 }
 
 /** Keeps the project's app running on the workspace's web address. One app at a time has that address. */

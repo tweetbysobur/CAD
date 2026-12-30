@@ -20,6 +20,7 @@
 - Anyone can lock an email for 15 minutes by guessing its password wrong 8 times.
 - No password reset yet.
 - Prompt wording alone does not stop prompt injection. The limits are in the tools and the workspace.
+- A shared project page can be read by anyone with its link. The link has a random 12 character key, and stops working when the owner stops sharing. When the owner shares, CAD asks GitHub which source repositories are public, and shows sources from only those. Rule texts, files and command results are shown as they are, so they can still mention something private. The owner has to read the page first.
 - All projects of one person share a workspace, so one project can read another of the same person.
 - One app at a time runs in a workspace. Starting another replaces it.
 

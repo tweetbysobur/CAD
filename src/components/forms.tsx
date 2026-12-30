@@ -149,12 +149,12 @@ export function ProjectForm() {
   );
 }
 
-export function BuildButton({ id }: { id: string }) {
+export function BuildButton({ id, started = false }: { id: string; started?: boolean }) {
   const [state, action, busy] = useActionState(buildProjectAction, {});
   return (
     <form action={action}>
       <input type="hidden" name="id" value={id} />
-      <button className="btn" disabled={busy}>{busy ? "Starting" : "Build it"}</button>
+      <button className="btn" disabled={busy}>{busy ? "Starting" : started ? "Finish the build" : "Build it"}</button>
       <Problem state={state} />
     </form>
   );
@@ -167,7 +167,7 @@ export function ShareForm({ id, link }: { id: string; link?: string }) {
       <input type="hidden" name="id" value={id} />
       {link
         ? <p>Anyone with this link can read this project: <a href={link} className="text-mat-text underline wrap-anywhere">{link}</a></p>
-        : <p className="max-w-prose">Make a read only page of this project: the idea, pictures, files, command results, and the rules behind each choice. Private repositories are never named on it.</p>}
+        : <p className="max-w-prose">Make a read only page of this project: the idea, pictures, files, command results, and the rules behind each choice. Sources in private repositories are left out. The files and results are shown as they are, so read the page before you send the link.</p>}
       <div className="flex flex-wrap gap-2">
         <button className={link ? "btn btn-quiet" : "btn"} name="then" value={link ? "stop" : "share"} disabled={busy}>{busy ? "Working" : link ? "Stop sharing" : "Share this project"}</button>
       </div>

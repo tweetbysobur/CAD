@@ -8,7 +8,7 @@ import { ModelError, type Reply, type Request } from "@/lib/model/gateway";
 import { createProject, getProject, listTasks } from "@/lib/projects";
 import { stateRule } from "@/lib/rules";
 import { transcript } from "@/lib/transcript";
-import { inside, run, spriteFor } from "@/lib/workspace";
+import { inside, run, spriteFor, needsAppPaused } from "@/lib/workspace";
 
 type Call = { method: string; url: string; auth?: string; body: string };
 let server: Server, calls: Call[] = [], execReply: object[], disk: Record<string, string> = {}, onCommand: Record<string, string> = {}, ada: User, ben: User;
@@ -132,16 +132,25 @@ describe("building", () => {
     expect(seen[1]!.messages.at(-1)!.content).toMatch(/already exists.*tailwind: 1/s);
     expect(seen[2]!.messages.at(-1)!.content).toContain("written");
   });
-  it("starts the app again after a build, and only once there is an app", async () => {
-    const project = await createProject(ada.id, "Restart", "Rebuild");
-    const build = () => ({ toolCalls: [call("run_command", { command: "npm run build", purpose: "Build it" })] });
-    const restarts = () => calls.filter((c) => c.url.endsWith("/services/app/restart")).length;
-    const { model } = script(build(), { text: "ok" }, { toolCalls: [call("start_app", { command: "npx next start" })] }, build(), { text: "ok" });
+  it("stops the app while a command may open its database or replace its files, and always starts it again", async () => {
+    const project = await createProject(ada.id, "Pause", "Clean");
+    const command = (text: string) => ({ toolCalls: [call("run_command", { command: text, purpose: "Do it now" })] });
+    const order = () => calls.map((c) => /\/services\/app\/(stop|start)$/.exec(c.url)?.[1] ?? (c.url.includes("/exec") ? "exec" : "")).filter(Boolean).join(" ");
+    const { model } = script(command("npm run build"), { text: "ok" }, { toolCalls: [call("start_app", { command: "npx next start" })] }, { text: "ok" });
+    calls.length = 0;
     const first = await startRun(ada.id, "build", { projectId: project.id }, model);
     await first.finished;
-    expect(restarts()).toBe(0);
+    expect(order()).not.toMatch(/stop|start/);
     await (await startRun(ada.id, "start", { conversationId: first.conversationId }, model)).finished;
-    expect(restarts()).toBe(2);
+    execReply = [{ type: "stderr", data: "boom" }, { type: "exec", exit_status: 1 }];
+    calls.length = 0;
+    await (await startRun(ada.id, "clean", { conversationId: first.conversationId }, script(command("node -e \"import('@electric-sql/pglite')\""), { text: "ok" }).model)).finished;
+    expect(order()).toContain("stop exec start");
+    expect(order().match(/stop/g)).toHaveLength(1);
+  });
+  it("knows which commands may touch the app's data or files", () => {
+    for (const c of ["npm run build", "node scripts/seed.mjs", "rm -rf data/db", "npx tsx src/clean.ts", "npx next dev -p 3000", "npm run migrate"]) expect(needsAppPaused(c), c).toBe(true);
+    for (const c of ["npx tsc --noEmit", "npx vitest run", "curl -s localhost:8080/api/x", "grep -n label docs/DESIGN.md", "npm install zod"]) expect(needsAppPaused(c), c).toBe(false);
   });
   it("keeps pictures for their owner only, and takes nothing but pictures from the workspace", async () => {
     const project = await createProject(ada.id, "Look", "Pictures");

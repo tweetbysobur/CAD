@@ -17,6 +17,7 @@ Built for Fly.io Hack-mas 2026. All code in this repository was written during t
 | Several model providers, with retry and fallback | Working. Tested live with Z.ai |
 | Learning from GitHub: reads the repositories you choose, finds habits and written rules, links each to its line | Working |
 | Building: writes documents and code in a Fly.io Sprite, runs checks, starts the app, and shows the rules behind each file | Working |
+| Sharing: a read only page of one project, for people without an account. Private until you share it | Working |
 
 [docs/ROADMAP.md](docs/ROADMAP.md) has the order of work.
 

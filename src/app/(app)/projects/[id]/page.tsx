@@ -30,7 +30,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <div className="min-w-0 flex-1 basis-72 space-y-2"><h1>{project.name}</h1><p className="max-w-prose text-soft">{project.goal}</p></div>
         <div className="flex flex-wrap gap-2">
           {project.app_url && <a href={project.app_url} target="_blank" rel="noreferrer" className="btn btn-quiet">Open the app</a>}
-          {!files.length && !working && <BuildButton id={id} />}
+          {(!files.length || project.done < project.total) && !working && <BuildButton id={id} started={talks.length > 0} />}
           {working
             ? <Link href={`/workspace/${working.conversation_id}`} className="btn">See CAD working</Link>
             : <Link href={`/workspace?project=${id}`} className={`btn ${files.length ? "" : "btn-quiet"}`}>Tell CAD something</Link>}

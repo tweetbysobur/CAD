@@ -1,7 +1,8 @@
 import { beforeAll, expect, it } from "vitest";
 import { register, type User } from "@/lib/auth";
 import { saveFile } from "@/lib/building";
-import { createProject } from "@/lib/projects";
+import { query } from "@/lib/db";
+import { createProject, lastConversation } from "@/lib/projects";
 import { share, sharedFile, sharedPicture, sharedProject, unshare } from "@/lib/sharing";
 
 let ada: User, ben: User, id: string;
@@ -30,4 +31,12 @@ it("shares only what was built, by its owner, and stops for good", async () => {
   await unshare(ada.id, id);
   for (const gone of [await sharedProject(key), await sharedFile(key, "a.ts"), await sharedPicture(key, "phone"), await sharedProject("' OR 1=1 --")]) expect(gone).toBeUndefined();
   expect(await share(ada.id, id, async () => true)).not.toBe(key);
+});
+
+it("goes on in the newest conversation of the person's own project", async () => {
+  const add = async (title: string, at: string) => (await query<{ id: string }>("INSERT INTO conversations (user_id, project_id, title, updated_at) VALUES ($1, $2, $3, $4) RETURNING id", [ada.id, id, title, at]))[0]!.id;
+  expect(await lastConversation(ada.id, id)).toBeUndefined();
+  const newest = await add("new", "2026-12-30"); await add("old", "2026-12-29");
+  expect(await lastConversation(ada.id, id)).toBe(newest);
+  expect(await lastConversation(ben.id, id)).toBeUndefined();
 });

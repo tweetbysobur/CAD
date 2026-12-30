@@ -100,8 +100,8 @@ for (const [screen, width, height] of [["phone", 393, 852], ["wide", 1280, 800]]
         else if (s.do === "reload") await page.reload();
         else if (s.do === "see") await find(page.getByText(s.target));
         else if (s.do === "not see") { await page.waitForTimeout(800); if ((await page.innerText("body")).includes(s.target)) throw new Error("it is still on the page"); }
-        else if (s.do === "fill") { const e = await find(page.getByLabel(s.target), page.getByPlaceholder(s.target), page.locator("[name=" + JSON.stringify(s.target) + "]")); if (await e.evaluate((x) => x.tagName === "SELECT")) await e.selectOption(s.value ?? ""); else await e.fill(s.value ?? ""); }
-        else if (s.do === "click") { await (await find(page.getByRole("button", { name: s.target }), page.getByRole("link", { name: s.target }), page.getByLabel(s.target), page.getByText(s.target))).click(); await page.waitForTimeout(700); }
+        else if (s.do === "fill") { const field = page.locator("input,select,textarea,[contenteditable]"); const e = await find(page.getByLabel(s.target, { exact: true }).and(field), page.getByLabel(s.target).and(field), page.getByPlaceholder(s.target), page.locator("[name=" + JSON.stringify(s.target) + "]")); if (await e.evaluate((x) => x.tagName === "SELECT")) await e.selectOption(s.value ?? ""); else await e.fill(s.value ?? ""); }
+        else if (s.do === "click") { await (await find(page.getByRole("button", { name: s.target, exact: true }), page.getByRole("link", { name: s.target, exact: true }), page.getByRole("button", { name: s.target }), page.getByRole("link", { name: s.target }), page.getByLabel(s.target), page.getByText(s.target))).click(); await page.waitForTimeout(700); }
         done.push("ok: " + label);
       } catch (e) {
         done.push("FAILED: " + label + ". " + String(e.message).split("\n")[0].slice(0, 160));

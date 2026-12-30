@@ -11,6 +11,9 @@ export const getProject = (userId: string, id: string) => one<Project>(`${SELECT
 export const listTasks = (userId: string, projectId: string) =>
   query<Task>("SELECT id, position, title, status, note FROM tasks WHERE user_id = $1 AND project_id = $2 ORDER BY position", [userId, projectId]);
 
+export const lastConversation = async (userId: string, projectId: string) =>
+  (await one<{ id: string }>("SELECT id FROM conversations WHERE user_id = $1 AND project_id = $2 ORDER BY updated_at DESC LIMIT 1", [userId, projectId]))?.id;
+
 export async function createProject(userId: string, name: string, goal: string): Promise<{ id: string; name: string }> {
   return (await one<{ id: string; name: string }>("INSERT INTO projects (user_id, name, goal) VALUES ($1, $2, $3) RETURNING id, name", [userId, name, goal]))!;
 }

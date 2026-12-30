@@ -5,7 +5,7 @@ import type { ToolSpec } from "../model/gateway";
 import { addTasks, createProject, getProject, listProjects, listTasks, setTask } from "../projects";
 import { CATEGORIES, category, findRules, stateRule, statement, type Rule } from "../rules";
 import { syntaxProblem } from "../syntax";
-import { inside, MAX_SECONDS, readWorkspaceFile, restartApp, run, serve, WorkspaceError, workspaceReady, writeFile } from "../workspace";
+import { inside, MAX_SECONDS, readWorkspaceFile, needsAppPaused, run, serve, WorkspaceError, whileAppPaused, workspaceReady, writeFile } from "../workspace";
 
 export type Context = { userId: string; runId: string; conversationId: string; projectId: string | null; rules: Rule[]; signal: AbortSignal };
 
@@ -100,7 +100,7 @@ export const TOOLS: Record<string, Tool> = {
     description: "Create or replace one whole text file in the project. Call it once for each file. A file with a syntax error is refused. rules is required: the ids of the rules that show in this file, such as R3, at most four, or an empty list when none does. A file you have not read is not replaced.",
     needs: "workspace",
     timeoutMs: 60_000,
-    input: z.object({ path: z.string().min(1).max(200), content: z.string().max(200_000), rules: z.array(z.string()).max(8) }),
+    input: z.object({ path: z.string().min(1).max(200), content: z.string().max(200_000), rules: z.array(z.string()).max(60).transform((r) => r.slice(0, 8)) }),
     label: (i) => `Writing ${i.path}`,
     run: async (i, c) => {
       const path = inside(i.path);
@@ -145,11 +145,11 @@ export const TOOLS: Record<string, Tool> = {
     input: z.object({ command: z.string().min(1).max(4000), purpose: z.string().min(3).max(120).describe("What this does, for the person. For example: Run the tests"), seconds: z.number().int().min(5).max(MAX_SECONDS).default(120) }),
     label: (i) => i.purpose,
     run: async (i, c) => {
-      const r = await run(c.userId, c.projectId!, i.command, i.seconds, c.signal);
+      const pause = needsAppPaused(i.command) && Boolean((await getProject(c.userId, c.projectId!))?.app_url);
+      const go = () => run(c.userId, c.projectId!, i.command, i.seconds, c.signal);
+      const r = pause ? await whileAppPaused(c.userId, go) : await go();
       await query("INSERT INTO commands (user_id, project_id, run_id, purpose, command, exit_code, output, duration_ms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)", [c.userId, c.projectId, c.runId, i.purpose, i.command, r.exitCode, r.output, r.durationMs]);
-      const restarted = /\bbuild\b/.test(i.command) && Boolean((await getProject(c.userId, c.projectId!))?.app_url);
-      if (restarted) await restartApp(c.userId);
-      return { command: i.command, exit_code: r.exitCode, output: r.output, ...(restarted ? { note: "The running app was started again, because a build replaces its files." } : {}) };
+      return { command: i.command, exit_code: r.exitCode, output: r.output, ...(pause ? { note: "The running app was stopped during this command, because only one program can use its database and files. It is running again now." } : {}) };
     },
     show: (o) => ({ detail: `$ ${o.command}\n${o.output}`.trim(), problem: o.exit_code === 0 ? undefined : o.exit_code === null ? "It did not finish" : `Exit code ${o.exit_code}` }),
   }),

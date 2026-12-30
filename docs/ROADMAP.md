@@ -9,7 +9,7 @@ The repository was empty. Nothing to reuse, no debt.
 | --- | --- | --- |
 | 0 Foundation documents | Product and architecture are written down | Done |
 | 1 Application | A person can register, sign in and use a workspace | Done |
-| 2 Agent and model gateway | CAD takes instructions, reasons and uses tools | Done. Resume after a restart is missing |
+| 2 Agent and model gateway | CAD takes instructions, reasons and uses tools | Done. A run cut short by a restart goes on with one tap, not by itself |
 | 3 Learning | CAD reads real repositories and gives traceable rules | Done. Read 8 real repositories and gave 33 rules, each with links |
 | 4 Memory | The right rules reach each task | Started: search, correction, source, confidence |
 | 5 Execution | CAD runs real commands in a Sprite | Done |
@@ -17,7 +17,7 @@ The repository was empty. Nothing to reuse, no debt.
 | 7 Figma, 8 Telegram, 9 more models, 10 MCP, 11 production | | After Hack-mas |
 
 ## Trial builds, 30 December 2026
-All four had the goal "A task management SaaS for small teams" and were then used in a browser.
+Builds 1 to 4 had the goal "A task management SaaS for small teams". Builds 5 to 7 were landing pages for a crypto wallet. All were then used in a browser.
 
 | Build | Result | What it changed in CAD |
 | --- | --- | --- |
@@ -25,8 +25,12 @@ All four had the goal "A task management SaaS for small teams" and were then use
 | 2 | Finished in 9 minutes. Worked, but had no styles | Unread files are not replaced. Styles are checked when the app starts |
 | 3 | Finished in 4 minutes. Broke when CAD rebuilt under the running server | The app starts again after each build |
 | 4 | Finished in 7 minutes. Adding, moving and reloading tasks work, on desktop and phone | The server log is shown when a start fails |
+| 5 | Finished in 2 minutes. The browser check gave no result | The check is sent as a file, and the browser has a font |
+| 6 | Finished in 3 minutes. The check found two flaws and CAD fixed them. Plain design | Bolder design rules, and no talk about design on the page |
+| 7 | Finished in 4 minutes. A mark and colour of its own. The main button looked like plain text | The check finds such buttons, colliding text, and links that lead nowhere |
+| 8 | "Build a task management SaaS", finished in 8 minutes. Sign up, projects, tasks and filters work. A second customer cannot open the first one's project | The check finds fields that touch their labels |
 
-The apps are first versions. None has teams or billing, and builds 3 and 4 have no sign in.
+The apps are first versions. None has teams or billing, and only build 8 has sign in.
 
 ## Risks
 | Risk | Answer |
