@@ -53,7 +53,7 @@ function measure(phone) {
   say([...document.images].filter((i) => !i.hasAttribute("alt")).map((i) => i.getAttribute("src")), "Pictures without alt text");
   const flat = (e) => { const s = getComputedStyle(e), back = behind(e), around = e.parentElement && behind(e.parentElement); return back && around && parseFloat(s.borderTopWidth) === 0 && s.boxShadow === "none" && s.textDecorationLine === "none" && back.every((v, i) => Math.abs(v - around[i]) < 6); };
   say(controls.filter((e) => e.matches("form button:not([type=button]):not([type=reset]),form input[type=submit]") && (e.innerText || "").trim().length > 3 && flat(e)).map(name), "Form buttons that look like plain text");
-  const lines = words.flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).flatMap((n) => { const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()].filter((b) => b.width > 2 && b.height > 2).map((b) => ({ e, b })); })).slice(0, 700);
+  const lines = words.flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).flatMap((n) => { const r = document.createRange(); const t = n.textContent; r.setStart(n, t.length - t.trimStart().length); r.setEnd(n, t.trimEnd().length); return [...r.getClientRects()].filter((b) => b.width > 2 && b.height > 2).map((b) => ({ e, b })); })).slice(0, 700);
   const clash = [], floats = (e) => { for (let n = e; n; n = n.parentElement) if (["fixed", "sticky"].includes(getComputedStyle(n).position)) return true; return false; };
   for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
     const a = lines[i], c = lines[j]; if (a.e === c.e || a.e.contains(c.e) || c.e.contains(a.e)) continue;
@@ -63,6 +63,8 @@ function measure(phone) {
     if (high > Math.min(a.b.height, c.b.height) * 0.5 && apart < 3 && !sentence && !floats(a.e) && !floats(c.e)) clash.push(name(a.e) + " and " + name(c.e));
   }
   say(clash, "Texts that touch or cover each other");
+  const fields = shown.filter((e) => e.matches("input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea")).map((e) => ({ e, b: e.getBoundingClientRect() }));
+  say(fields.filter(({ e, b }) => lines.some((l) => !e.contains(l.e) && !floats(l.e) && Math.min(l.b.bottom, b.bottom) - Math.max(l.b.top, b.top) > l.b.height * 0.5 && l.b.right <= b.left + 1 && b.left - l.b.right < 4)).map(({ e }) => name(e)), "Fields that touch the text beside them");
   say(shown.filter((e) => { const p = e.parentElement, s = getComputedStyle(p); return p !== document.body && !e.closest("svg") && getComputedStyle(e).position === "static" && s.overflowX === "visible" && s.display !== "inline" && parseFloat(getComputedStyle(e).marginRight) >= 0 && e.getBoundingClientRect().right > p.getBoundingClientRect().right + 2; }).map(name), "Parts wider than the box they are in");
   const copy = document.body.innerText;
   say((copy.match(/[^.\n]*\b(tabular|typeface|Geist|monospace|contrast ratio|design system|colou?r alone|pglite|local database)\b[^.\n]*/gi) ?? []).map((t) => '"' + t.trim().slice(0, 90) + '"'), "Texts about how the page is made, which visitors do not need");

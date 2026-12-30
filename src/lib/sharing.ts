@@ -48,8 +48,8 @@ export async function sharedProject(key: string) {
     known.files.push(f.path);
     choices.set(r.statement, known);
   }
-  // First the choices a visitor can follow to their source, then the ones that shaped most.
-  const linked = (r: Reason) => Number(r.evidence.some((e) => e.url));
+  // First the rules this person wrote down, then counted habits, then what a visitor cannot follow to its source.
+  const linked = (r: Reason) => (r.evidence.some((e) => e.url && e.label.startsWith("Written")) ? 2 : Number(r.evidence.some((e) => e.url)));
   return { name: p.name, goal: p.goal, files: clean, tasks, commands: commands.reverse(), pictures, seconds: time?.seconds, choices: [...choices.values()].sort((a, b) => linked(b) - linked(a) || b.files.length - a.files.length) };
 }
 export async function sharedFile(key: string, path: string) {
