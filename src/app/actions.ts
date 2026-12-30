@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { AuthError, credentials, register, registration, signIn } from "@/lib/auth";
 import { createProject, getProject } from "@/lib/projects";
-import { category, correctRule, removeRule, statement, stateRule } from "@/lib/rules";
+import { GitHubError } from "@/lib/learn/github";
+import { startLearning } from "@/lib/learn/learn";
+import { category, correctRule, keepRule, removeRule, statement, stateRule } from "@/lib/rules";
 import { requireUser, startSession, stopSession } from "@/lib/session";
 
 export type FormState = { problem?: string; values?: Record<string, string> };
@@ -57,6 +59,23 @@ export async function removeRuleAction(form: FormData) {
   const user = await requireUser();
   await removeRule(user.id, z.uuid().parse(form.get("id")));
   revalidatePath("/profile");
+}
+
+export async function keepRuleAction(form: FormData) {
+  const user = await requireUser();
+  await keepRule(user.id, z.uuid().parse(form.get("id")));
+  revalidatePath("/profile");
+}
+
+export async function learnAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  try {
+    await startLearning(user.id, form.getAll("repo").map(String), String(form.get("username") ?? "") || undefined);
+  } catch (error) {
+    if (error instanceof GitHubError) return { problem: error.message };
+    throw error;
+  }
+  redirect("/profile/github");
 }
 
 export async function createProjectAction(_: FormState, form: FormData): Promise<FormState> {

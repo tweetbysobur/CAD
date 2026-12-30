@@ -48,7 +48,7 @@ function codeMatches(given: string): boolean {
 export async function register(input: z.infer<typeof registration>): Promise<User> {
   if ((await signupNeedsCode()) && !codeMatches(input.code)) throw new AuthError("That invite code is not right.");
   const user = await one<User>(
-    "INSERT INTO users (email, name, password_hash) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING RETURNING id, email, name",
+    "INSERT INTO users (email, name, password_hash, is_owner) VALUES ($1, $2, $3, NOT EXISTS (SELECT 1 FROM users)) ON CONFLICT (email) DO NOTHING RETURNING id, email, name",
     [input.email, input.name, await hashPassword(input.password)],
   );
   if (!user) throw new AuthError("An account with this email already exists. Sign in instead.");

@@ -22,6 +22,7 @@ async function open(): Promise<PGlite> {
   await db.query(
     "UPDATE runs SET status = 'failed', error = 'CAD restarted during this run. Send the instruction again to continue.', finished_at = now() WHERE status IN ('queued','running')",
   );
+  await db.query(`UPDATE learnings SET status = 'failed', step = '', notes = '["CAD restarted while it was reading. Start again."]', finished_at = now() WHERE status = 'running'`);
   return db;
 }
 

@@ -47,8 +47,21 @@ export async function correctRule(userId: string, id: string, text: string): Pro
   return rows.length > 0;
 }
 
+/** The person agrees with a rule CAD worked out. From then on it counts as their own. */
+export async function keepRule(userId: string, id: string): Promise<boolean> {
+  const rows = await query(
+    `UPDATE rules SET kind = 'stated', confidence = 1, evidence = evidence || '[{"label":"You said this is right"}]'::jsonb, updated_at = now()
+     WHERE id = $1 AND user_id = $2 AND kind IN ('observed','inferred') RETURNING id`, [id, userId]);
+  if (rows.length) await audit(userId, "rule_kept", id);
+  return rows.length > 0;
+}
+
 export async function removeRule(userId: string, id: string): Promise<boolean> {
-  const rows = await query("DELETE FROM rules WHERE id = $1 AND user_id = $2 RETURNING id", [id, userId]);
+  // A learned rule is remembered as removed, so learning again does not bring it back.
+  const rows = await query(
+    `WITH gone AS (DELETE FROM rules WHERE id = $1 AND user_id = $2 RETURNING user_id, signal),
+      kept AS (INSERT INTO dismissed_signals SELECT user_id, signal FROM gone WHERE signal IS NOT NULL ON CONFLICT DO NOTHING)
+     SELECT 1 FROM gone`, [id, userId]);
   if (rows.length) await audit(userId, "rule_removed", id);
   return rows.length > 0;
 }

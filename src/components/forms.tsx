@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { addRuleAction, correctRuleAction, createProjectAction, registerAction, removeRuleAction, signInAction, type FormState } from "@/app/actions";
+import { addRuleAction, correctRuleAction, createProjectAction, keepRuleAction, learnAction, registerAction, removeRuleAction, signInAction, type FormState } from "@/app/actions";
 
 function Problem({ state }: { state: FormState }) {
   return <p role="alert" className="text-bad empty:hidden">{state.problem}</p>;
@@ -61,7 +61,7 @@ export function AddRuleForm({ categories }: { categories: [string, string][] }) 
   );
 }
 
-export function RuleRow({ rule }: { rule: { id: string; statement: string; source: string; standing: string } }) {
+export function RuleRow({ rule }: { rule: { id: string; statement: string; standing: string; evidence: { label: string; url?: string }[]; learned: boolean } }) {
   const [editing, setEditing] = useState(false);
   const [state, action, busy] = useActionState(async (previous: FormState, form: FormData) => {
     const next = await correctRuleAction(previous, form);
@@ -87,13 +87,47 @@ export function RuleRow({ rule }: { rule: { id: string; statement: string; sourc
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 p-4 sm:px-5">
       <div className="min-w-0 flex-1 basis-64">
         <p className="wrap-anywhere">{rule.statement}</p>
-        <p className="text-sm text-soft">{rule.standing}. {rule.source}</p>
+        <p className="text-sm text-soft">{rule.standing}. {rule.evidence[0]?.label}{rule.evidence[0]?.url && <>. <Proof {...rule.evidence[0]} /></>}</p>
+        {rule.evidence.length > 1 && (
+          <details className="mt-1 text-sm">
+            <summary className="w-fit text-mat-text">See where this comes from</summary>
+            <ul className="mt-1.5 list-disc space-y-1 pl-5 wrap-anywhere text-soft">{rule.evidence.slice(rule.evidence[0]?.url ? 0 : 1).map((e, i) => <li key={i}>{e.url ? <a href={e.url} target="_blank" rel="noreferrer" className="text-mat-text underline">{e.label}</a> : e.label}</li>)}</ul>
+          </details>
+        )}
       </div>
       <div className="flex">
+        {rule.learned && <form action={keepRuleAction}><input type="hidden" name="id" value={rule.id} /><button className="btn btn-text">Keep</button></form>}
         <button className="btn btn-text" onClick={() => setEditing(true)}>Correct</button>
         <form action={removeRuleAction}><input type="hidden" name="id" value={rule.id} /><button className="btn btn-text">Remove</button></form>
       </div>
     </li>
+  );
+}
+
+const Proof = ({ url }: { label: string; url?: string }) => <a href={url} target="_blank" rel="noreferrer" className="text-mat-text underline">Open it</a>;
+
+export function LearnForm({ repos, username, most }: { repos: { name: string; about: string; chosen: boolean }[]; username?: string; most: number }) {
+  const [state, action, busy] = useActionState(learnAction, {});
+  const [chosen, setChosen] = useState(() => new Set(repos.filter((r) => r.chosen).map((r) => r.name)));
+  return (
+    <form action={action} className="space-y-4">
+      {username && <input type="hidden" name="username" value={username} />}
+      <ul className="card divide-y divide-line">
+        {repos.map((r) => (
+          <li key={r.name}>
+            <label className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2 hover:bg-mat-pale sm:px-5">
+              <input type="checkbox" name="repo" value={r.name} checked={chosen.has(r.name)} className="size-5 accent-mat"
+                onChange={(e) => setChosen((old) => { const next = new Set(old); if (e.target.checked) next.add(r.name); else next.delete(r.name); return next; })} />
+              <span className="min-w-0 flex-1 truncate font-medium">{r.name.split("/")[1]}</span>
+              <span className="shrink-0 text-sm text-soft">{r.about}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {chosen.size > most && <p className="text-bad">Choose up to {most}. You have {chosen.size}.</p>}
+      <Problem state={state} />
+      <button className="btn" disabled={busy || !chosen.size || chosen.size > most}>{busy ? "Starting" : `Learn from ${chosen.size} ${chosen.size === 1 ? "repository" : "repositories"}`}</button>
+    </form>
   );
 }
 
