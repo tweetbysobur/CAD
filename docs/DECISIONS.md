@@ -7,3 +7,5 @@
 5. **Postgres word search first, vectors later.** It works with no other service. Pinecone comes when rules number in the hundreds or words stop matching.
 6. **Our own small model gateway.** The OpenAI style endpoint is widely offered, and a connector address drops in as a base URL.
 7. **Green, white and halftone.** The green is a cutting mat. The mascot is a drafting compass that walks and draws, and its face is the logo. The print style follows RUA. The colour does not, because gold is RUA's.
+8. **The checks are in the tools, not only in the instructions.** The first full build failed after 90 turns, mostly on damaged files. Telling the model to be careful would not fix that. A syntax check on every write does.
+9. **One file for each write.** A list of files in one call came back malformed too often.

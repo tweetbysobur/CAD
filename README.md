@@ -16,7 +16,7 @@ Built for Fly.io Hack-mas 2026. All code in this repository was written during t
 | Projects and plans | Working |
 | Several model providers, with retry and fallback | Working. Tested live with Z.ai |
 | Learning from GitHub: reads the repositories you choose, finds habits and written rules, links each to its line | Working |
-| Building in a Fly.io Sprite | Not built yet |
+| Building: writes documents and code in a Fly.io Sprite, runs checks, starts the app, and shows the rules behind each file | Working |
 
 [docs/ROADMAP.md](docs/ROADMAP.md) has the order of work.
 
@@ -38,11 +38,12 @@ To run it on a Fly.io Sprite, connect Z.ai and GitHub to the Sprite, copy this r
 
 | Variable | What it is |
 | --- | --- |
-| `CAD_PROVIDERS` | JSON list of model providers, in the order CAD tries them |
+| `CAD_PROVIDERS` | JSON list of model providers, in the order CAD tries them. A model is a name, or `{"model": "...", "effort": "low"}` to say how long it may think |
 | `CAD_PROVIDERS_FILE` | A file with the same list, used instead of `CAD_PROVIDERS` |
 | The name in `apiKeyEnv` | The key for that provider. Not needed behind a Sprites connector |
 | `CAD_GITHUB_URL` | Where GitHub is reached. On a Sprite, the connector's gateway address |
 | `CAD_ON_SPRITE` | Set to `1` to hold the Sprite awake while there is work |
+| `SPRITES_TOKEN` | A Fly.io key that lets CAD make workspaces. Limit it to Sprites named `build-`. Without it, CAD plans and does not build |
 | `CAD_DATA_DIR` | Where the database lives. Default `.data/pg` |
 | `CAD_SIGNUP_CODE` | Invite code. In production nobody can join after the first account without one |
 

@@ -12,13 +12,16 @@
 
 - The connected GitHub account serves only the first account of this CAD. Everyone else can read public repositories of a username. The server checks names from the browser against that list.
 - The first account is the owner. Create it before the address becomes public.
+- Commands run only in workspace Sprites. These hold no keys, belong to one person, and reach only the npm registry and Google Fonts.
+- The key that makes workspaces works only on Sprites named `build-`, allows five of them and expires after 30 days. It stays on CAD's own Sprite.
 - Workspace Sprites must never have a name that starts with `cad`. The connectors admit that prefix, and the GitHub one can write.
 
 ## Known limits
 - Anyone can lock an email for 15 minutes by guessing its password wrong 8 times.
 - No password reset yet.
-- Prompt wording alone does not stop prompt injection. Before CAD reads repositories or runs commands, the limits must be in the tools and the workspace.
+- Prompt wording alone does not stop prompt injection. The limits are in the tools and the workspace.
+- All projects of one person share a workspace, so one project can read another of the same person.
+- One app at a time runs in a workspace. Starting another replaces it.
 
 ## Rules for the next phases
-- Commands run only in workspace Sprites that hold no keys.
 - Pushing, deploying, deleting and sending need the person's approval each time.

@@ -112,7 +112,7 @@ async function work(userId: string, instruction: string, run: Run, signal: Abort
           : await useTool(call.name, call.arguments, context, async (label) => { await emit("tool_start", { id: call.id, label }); });
         ran ||= call.name === "run_command";
         await say("tool", outcome.output, null, call.id);
-        await emit("tool_end", { id: call.id, label: outcome.label, ok: outcome.ok, detail: outcome.detail, ...(outcome.ok ? {} : { problem: outcome.problem ?? outcome.output }) });
+        await emit("tool_end", { id: call.id, label: outcome.label, ok: outcome.ok, detail: outcome.detail, ...(outcome.ok ? {} : { problem: outcome.problem ?? firstLine(outcome.output) }) });
       }
       if (context.projectId !== before) await pickRules();
     }
@@ -156,7 +156,7 @@ const BUILD = `When they ask you to build something, do all of it in this run:
 3. Set up the project, then get the main screen on the screen with real data before anything else. Then add the rest, one piece at a time.
 4. Write tests for the logic that matters, in at most three test files.
 5. Type check, test and build with run_command. When something fails, read the output, fix the cause and run it again.
-6. start_app and read the page and the style count it returns. If the styles do not work, the app is not done. Then use the main action once with curl or a script, to see that it works.
+6. start_app and read the page and the style count it returns. If the styles do not work, the app is not done. Then use the main action once with curl or a script, and load the page again: the change must show without a restart. If something is wrong, fix it. Do not only mention it in the report.
 7. Finish with a short report: what was built, which rules shaped it, which checks ran and their results, and what is missing.
 Keep the first version small: 12 to 25 files you write, and one main thing it does well. Leave out what nobody asked for, such as rate limits, admin pages or settings. Every control must do something. Real empty states, no invented data.
 Give it a finished look, on phones and on wide screens: a clear layout with room around things, one accent colour, readable sizes, labelled fields, styled buttons with hover and focus states. Put spacing between items that sit next to each other. Follow their design rules first.
@@ -164,8 +164,11 @@ Write one file with each write_file call. You can send several calls together. U
 Keep set_step up to date as you go. Mark a step done only after a check of it passed. Do not hide a failure with || true or by cutting its output before the reason. Between tools write at most one short sentence.
 The workspace has Node 26 and npm, and reaches only the npm registry and Google Fonts. It has no database server: for Postgres use @electric-sql/pglite with files in ./data. Only one process can open that folder, so tests use new PGlite(), which stays in memory. It has no keys. Use current major versions, and let npm pick them: npm install name.
 For Next.js you can start with: npx --yes create-next-app@latest . --ts --tailwind --app --src-dir --no-eslint --use-npm --yes. The folder may already hold docs, and nothing else. The starter sets up Tailwind in its config files, so change next.config.ts with edit_file and keep what is there.
-Next.js: put pglite in serverExternalPackages, open the database only while handling a request, and mark pages that read it with export const dynamic = "force-dynamic".
+Next.js: put pglite in serverExternalPackages, open the database only while handling a request and keep the one open database on globalThis, because pages and API routes load modules separately, and mark pages that read it with export const dynamic = "force-dynamic".
 Commands get no input from a keyboard, so pass flags like --yes.`;
+
+/** The model gets the whole reason. A person needs its first line. */
+const firstLine = (text: string) => { const line = text.trim().split("\n")[0]!; return line.length > 240 ? `${line.slice(0, 240)}...` : line; };
 
 async function brief(c: Context): Promise<string> {
   const project = c.projectId ? await getProject(c.userId, c.projectId) : undefined;

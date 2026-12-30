@@ -5,7 +5,7 @@ import type { ToolSpec } from "../model/gateway";
 import { addTasks, createProject, getProject, listProjects, listTasks, setTask } from "../projects";
 import { CATEGORIES, category, findRules, stateRule, statement, type Rule } from "../rules";
 import { syntaxProblem } from "../syntax";
-import { inside, MAX_SECONDS, readWorkspaceFile, run, serve, WorkspaceError, workspaceReady, writeFile } from "../workspace";
+import { inside, MAX_SECONDS, readWorkspaceFile, restartApp, run, serve, WorkspaceError, workspaceReady, writeFile } from "../workspace";
 
 export type Context = { userId: string; runId: string; conversationId: string; projectId: string | null; rules: Rule[]; signal: AbortSignal };
 
@@ -147,7 +147,9 @@ export const TOOLS: Record<string, Tool> = {
     run: async (i, c) => {
       const r = await run(c.userId, c.projectId!, i.command, i.seconds, c.signal);
       await query("INSERT INTO commands (user_id, project_id, run_id, purpose, command, exit_code, output, duration_ms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)", [c.userId, c.projectId, c.runId, i.purpose, i.command, r.exitCode, r.output, r.durationMs]);
-      return { command: i.command, exit_code: r.exitCode, output: r.output };
+      const restarted = /\bbuild\b/.test(i.command) && Boolean((await getProject(c.userId, c.projectId!))?.app_url);
+      if (restarted) await restartApp(c.userId);
+      return { command: i.command, exit_code: r.exitCode, output: r.output, ...(restarted ? { note: "The running app was started again, because a build replaces its files." } : {}) };
     },
     show: (o) => ({ detail: `$ ${o.command}\n${o.output}`.trim(), problem: o.exit_code === 0 ? undefined : o.exit_code === null ? "It did not finish" : `Exit code ${o.exit_code}` }),
   }),

@@ -132,6 +132,17 @@ describe("building", () => {
     expect(seen[1]!.messages.at(-1)!.content).toMatch(/already exists.*tailwind: 1/s);
     expect(seen[2]!.messages.at(-1)!.content).toContain("written");
   });
+  it("starts the app again after a build, and only once there is an app", async () => {
+    const project = await createProject(ada.id, "Restart", "Rebuild");
+    const build = () => ({ toolCalls: [call("run_command", { command: "npm run build", purpose: "Build it" })] });
+    const restarts = () => calls.filter((c) => c.url.endsWith("/services/app/restart")).length;
+    const { model } = script(build(), { text: "ok" }, { toolCalls: [call("start_app", { command: "npx next start" })] }, build(), { text: "ok" });
+    const first = await startRun(ada.id, "build", { projectId: project.id }, model);
+    await first.finished;
+    expect(restarts()).toBe(0);
+    await (await startRun(ada.id, "start", { conversationId: first.conversationId }, model)).finished;
+    expect(restarts()).toBe(2);
+  });
   it("does not start the same project twice at once", async () => {
     const project = await createProject(ada.id, "Once", "Only once");
     const first = await startRun(ada.id, "build", { projectId: project.id }, script({ text: "ok" }).model);

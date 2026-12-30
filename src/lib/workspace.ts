@@ -116,6 +116,11 @@ export async function run(userId: string, projectId: string, command: string, se
   return { exitCode, output: [short, problem].filter(Boolean).join("\n"), durationMs: Date.now() - started };
 }
 
+/** A running server breaks when a build replaces its files, so it starts again after one. */
+export async function restartApp(userId: string): Promise<void> {
+  await expectOk(await api("POST", `/sprites/${await openWorkspace(userId)}/services/app/restart`, {}), "start the app again");
+}
+
 /** Keeps the project's app running on the workspace's web address. One app at a time has that address. */
 export async function serve(userId: string, projectId: string, command: string): Promise<string> {
   const name = await openWorkspace(userId);

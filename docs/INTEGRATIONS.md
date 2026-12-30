@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Model provider | Reasoning. Any OpenAI style `/chat/completions` endpoint with streaming and tools | Working, tested live with Z.ai |
 | GitHub | Learning, read only, through a Sprites connector | Working, tested on real repositories |
-| Fly.io Sprites | Workspaces where CAD builds | Planned, phase 5 |
+| Fly.io Sprites | Workspaces where CAD builds | Working, tested with real builds |
 | Pinecone | Finding rules by meaning | Planned, phase 4. Postgres word search is used now |
 | Figma, Telegram, MCP | | Later |
 
@@ -13,6 +13,15 @@
 - Habits are counted in plain code. At least two repositories must show one, and 60% of those it applies to must agree.
 - Written rules are picked by the model. Each needs an exact quote, which CAD looks up in the file. No match, no rule. A rule quoted from one repository is marked for checking.
 - CAD stores the rule and the links, not the files.
+
+## How building works
+- Each person has one workspace Sprite, named `build-` and a hash. Each project is a folder in it.
+- `write_file` saves one whole file. `edit_file` replaces one exact piece of text. Both refuse a file with a syntax error, because models sometimes damage code in long runs.
+- `write_file` does not replace a file CAD has not read. A starter keeps its set-up in such files.
+- Each file is stored with the rules that shaped it. After a run with commands, CAD copies the files back as they are now.
+- `run_command` keeps the exit code and the output. A pipe fails when any part of it fails.
+- `start_app` runs the app as a service on port 8080, loads a page, and counts the class names on it that no stylesheet knows. A page without working styles is reported as a problem.
+- Thinking time is a setting for each model. Without a limit, GLM spent more than a minute thinking before its first action.
 
 ## Sprites facts checked in the Fly.io docs on 30 December 2026
 - A connector holds the key. A Sprite calls `http://sprite.internal/v1/gateway/<provider>/<connection>/<path>` and never sees it.
