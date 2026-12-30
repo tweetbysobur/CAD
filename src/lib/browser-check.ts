@@ -51,6 +51,23 @@ function measure(phone) {
   say(controls.filter((e) => e.matches("a") && (e.getAttribute("href") === "#" || (/^#./.test(e.getAttribute("href")) && !document.getElementById(e.getAttribute("href").slice(1))))).map((e) => name(e) + " " + e.getAttribute("href")), "Links that lead nowhere");
   say([...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.getAttribute("src")), "Pictures that do not load");
   say([...document.images].filter((i) => !i.hasAttribute("alt")).map((i) => i.getAttribute("src")), "Pictures without alt text");
+  const flat = (e) => { const s = getComputedStyle(e), back = behind(e), around = e.parentElement && behind(e.parentElement); return back && around && parseFloat(s.borderTopWidth) === 0 && s.boxShadow === "none" && s.textDecorationLine === "none" && back.every((v, i) => Math.abs(v - around[i]) < 6); };
+  say(controls.filter((e) => e.matches("form button:not([type=button]):not([type=reset]),form input[type=submit]") && (e.innerText || "").trim().length > 3 && flat(e)).map(name), "Form buttons that look like plain text");
+  const lines = words.flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).flatMap((n) => { const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()].filter((b) => b.width > 2 && b.height > 2).map((b) => ({ e, b })); })).slice(0, 700);
+  const clash = [], floats = (e) => { for (let n = e; n; n = n.parentElement) if (["fixed", "sticky"].includes(getComputedStyle(n).position)) return true; return false; };
+  for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+    const a = lines[i], c = lines[j]; if (a.e === c.e || a.e.contains(c.e) || c.e.contains(a.e)) continue;
+    const high = Math.min(a.b.bottom, c.b.bottom) - Math.max(a.b.top, c.b.top), apart = Math.max(a.b.left, c.b.left) - Math.min(a.b.right, c.b.right);
+    // Inline parts of one sentence stand close on purpose.
+    const sentence = a.e.parentElement === c.e.parentElement && [a.e, c.e].every((e) => getComputedStyle(e).display === "inline") && getComputedStyle(a.e.parentElement).display === "block";
+    if (high > Math.min(a.b.height, c.b.height) * 0.5 && apart < 3 && !sentence && !floats(a.e) && !floats(c.e)) clash.push(name(a.e) + " and " + name(c.e));
+  }
+  say(clash, "Texts that touch or cover each other");
+  say(shown.filter((e) => { const p = e.parentElement, s = getComputedStyle(p); return p !== document.body && !e.closest("svg") && getComputedStyle(e).position === "static" && s.overflowX === "visible" && s.display !== "inline" && parseFloat(getComputedStyle(e).marginRight) >= 0 && e.getBoundingClientRect().right > p.getBoundingClientRect().right + 2; }).map(name), "Parts wider than the box they are in");
+  const copy = document.body.innerText;
+  say((copy.match(/[^.\n]*\b(tabular|typeface|Geist|monospace|contrast ratio|design system|colou?r alone|pglite|local database)\b[^.\n]*/gi) ?? []).map((t) => '"' + t.trim().slice(0, 90) + '"'), "Texts about how the page is made, which visitors do not need");
+  say((copy.match(/[^.\n]*\w\s*\u2014\s*\w[^.\n]*/g) ?? []).map((t) => '"' + t.trim().slice(0, 60) + '"'), "Sentences with an em dash, to be rewritten");
+  say([...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")).filter((h) => /(@|\/\/)([\w-]+\.)*(example(\.(com|org|net))?|test|invalid)([/?#]|$)/i.test(h)), "Links to addresses that do not exist");
   const headings = document.querySelectorAll("h1").length; if (headings !== 1) out.push("The page has " + headings + " h1 headings. It needs one.");
 
   let css = ""; for (const sheet of document.styleSheets) try { css += [...sheet.cssRules].map((r) => r.cssText).join(" "); } catch {}
