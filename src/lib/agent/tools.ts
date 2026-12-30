@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { listCommands, listFiles, saveFile } from "../building";
+import { getFile, listCommands, listFiles, saveFile } from "../building";
 import { one, query } from "../db";
 import type { ToolSpec } from "../model/gateway";
 import { addTasks, createProject, getProject, listProjects, listTasks, setTask } from "../projects";
@@ -97,12 +97,20 @@ export const TOOLS: Record<string, Tool> = {
     },
   }),
   write_file: tool({
-    description: "Create or replace one whole text file in the project. Call it once for each file. A file with a syntax error is refused. In rules, name the ids of the rules that show in this file, such as R3, at most four.",
+    description: "Create or replace one whole text file in the project. Call it once for each file. A file with a syntax error is refused. rules is required: the ids of the rules that show in this file, such as R3, at most four, or an empty list when none does. A file you have not read is not replaced.",
     needs: "workspace",
     timeoutMs: 60_000,
-    input: z.object({ path: z.string().min(1).max(200), content: z.string().max(200_000), rules: z.array(z.string()).max(8).default([]) }),
+    input: z.object({ path: z.string().min(1).max(200), content: z.string().max(200_000), rules: z.array(z.string()).max(8) }),
     label: (i) => `Writing ${i.path}`,
-    run: async (i, c) => ({ written: await store(c, i.path, i.content, i.rules) }),
+    run: async (i, c) => {
+      const path = inside(i.path);
+      if (!seen(c).has(path) && !(await getFile(c.userId, c.projectId!, path))) {
+        const there = await readWorkspaceFile(c.userId, c.projectId!, path, c.signal);
+        seen(c).add(path);
+        if (there?.trim()) throw new ToolError(`Not saved. ${path} already exists and you have not read it. Keep what it sets up: use edit_file, or send the whole file again with those parts in it. It holds:\n${there.slice(0, 8_000)}`);
+      }
+      return { written: await store(c, path, i.content, i.rules) };
+    },
   }),
   edit_file: tool({
     description: "Change part of a file: replaces old_text, which must stand in the file exactly once, with new_text. Better than write_file for small changes.",
@@ -125,6 +133,7 @@ export const TOOLS: Record<string, Tool> = {
     label: (i) => `Reading ${i.path}`,
     run: async (i, c) => {
       const content = await readWorkspaceFile(c.userId, c.projectId!, i.path, c.signal);
+      seen(c).add(inside(i.path));
       if (content === undefined) throw new ToolError(`There is no such file. Files: ${(await listFiles(c.userId, c.projectId!)).map((f) => f.path).join(", ") || "none"}`);
       return { path: i.path, content: content.length > 40_000 ? `${content.slice(0, 40_000)} [cut]` : content };
     },
@@ -143,7 +152,7 @@ export const TOOLS: Record<string, Tool> = {
     show: (o) => ({ detail: `$ ${o.command}\n${o.output}`.trim(), problem: o.exit_code === 0 ? undefined : o.exit_code === null ? "It did not finish" : `Exit code ${o.exit_code}` }),
   }),
   start_app: tool({
-    description: "Start the built app and keep it running. The command must serve on port 8080 and address 0.0.0.0, for example: npx next start -p 8080 -H 0.0.0.0. It then loads a page and gives you the real reply.",
+    description: "Start the built app and keep it running. The command must serve on port 8080 and address 0.0.0.0, for example: npx next start -p 8080 -H 0.0.0.0. It then loads a page, checks that its styles really load, and gives you the real reply.",
     needs: "workspace",
     timeoutMs: 120_000,
     input: z.object({ command: z.string().min(3).max(1000), check_path: z.string().regex(/^\/[\w\-./?=&%]*$/).default("/") }),
@@ -151,12 +160,30 @@ export const TOOLS: Record<string, Tool> = {
     run: async (i, c) => {
       const url = await serve(c.userId, c.projectId!, i.command);
       const check = await run(c.userId, c.projectId!, `for n in $(seq 25); do code=$(curl -s -m 10 -o /tmp/page -w '%{http_code}' 'http://localhost:8080${i.check_path}'); [ "$code" != 000 ] && break; sleep 1; done; echo "HTTP $code"; head -c 1500 /tmp/page; [ "$code" -ge 200 ] && [ "$code" -lt 400 ]`, 90, c.signal);
+      const styles = check.exitCode === 0 ? await run(c.userId, c.projectId!, `node -e '${STYLE_CHECK}' '${i.check_path}'`, 60, c.signal) : undefined;
       if (check.exitCode === 0) await query("UPDATE projects SET app_url = $3 WHERE id = $1 AND user_id = $2", [c.projectId, c.userId, url]);
-      return { works: check.exitCode === 0, reply: check.output };
+      return { works: check.exitCode === 0, styled: styles?.exitCode === 0, styles: styles?.output, reply: check.output };
     },
-    show: (o) => ({ detail: o.reply, problem: o.works ? undefined : "The app did not answer properly" }),
+    show: (o) => ({ detail: [o.styles, o.reply].filter(Boolean).join("\n"), problem: !o.works ? "The app did not answer properly" : o.styled ? undefined : "The page has no working styles" }),
   }),
 };
+
+/** Runs in the workspace: loads the page and its stylesheets, and counts the class names no stylesheet knows. No single quotes. */
+export const STYLE_CHECK = `(async () => {
+  const base = "http://localhost:8080", page = await fetch(base + process.argv[1]), html = await page.text();
+  const links = [...html.matchAll(/<link[^>]*>/g)].map((m) => m[0]).filter((l) => /rel="?stylesheet/.test(l)).map((l) => /href="([^"]+)"/.exec(l)?.[1]).filter(Boolean);
+  let css = [...html.matchAll(/<style[^>]*>([^]*?)<\\/style>/g)].map((m) => m[1]).join(" ");
+  for (const l of links) { const r = await fetch(new URL(l.replaceAll("&amp;", "&"), page.url)).catch(() => null); if (r?.ok) css += await r.text(); }
+  const plain = css.replaceAll(String.fromCharCode(92), "");
+  const used = [...new Set([...html.matchAll(/ class="([^"]*)"/g)].flatMap((m) => m[1].replaceAll("&amp;", "&").replaceAll("&gt;", ">").split(" ")).filter(Boolean))];
+  const missing = used.filter((c) => !plain.includes("." + c));
+  console.log("Styles: " + css.length + " characters of CSS. " + (used.length - missing.length) + " of " + used.length + " class names on the page have styles." + (missing.length ? " Without: " + missing.slice(0, 12).join(", ") : ""));
+  process.exit(css.length < 200 || missing.length > used.length / 2 ? 1 : 0);
+})()`;
+
+/** Files the agent has looked at in this run, so it never replaces one blindly. */
+const looked = new WeakMap<Context, Set<string>>();
+const seen = (c: Context) => looked.get(c) ?? looked.set(c, new Set()).get(c)!;
 
 /** Saves a file in the workspace and keeps a copy with the rules behind it. */
 async function store(c: Context, given: string, content: string, ids: string[]): Promise<string> {

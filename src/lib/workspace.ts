@@ -96,7 +96,8 @@ export async function run(userId: string, projectId: string, command: string, se
   const name = await openWorkspace(userId);
   const started = Date.now();
   const response = await expectOk(await api("POST", `/sprites/${name}/exec`, {
-    argv: ["/bin/bash", "-lc", `mkdir -p "$1" && cd "$1" && eval "$2" 2>&1`, "cad", folder(projectId), command],
+    argv: ["/bin/bash", "-lc", // With pipefail, "npm test | tail" still fails when the tests do.
+      `mkdir -p "$1" && cd "$1" && set -o pipefail && eval "$2" 2>&1`, "cad", folder(projectId), command],
     env: { CI: "1", NEXT_TELEMETRY_DISABLED: "1", NO_COLOR: "1" },
     timeout_ms: Math.min(seconds, MAX_SECONDS) * 1000,
   }, signal), "run the command");

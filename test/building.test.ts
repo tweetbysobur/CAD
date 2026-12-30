@@ -11,7 +11,7 @@ import { transcript } from "@/lib/transcript";
 import { inside, run, spriteFor } from "@/lib/workspace";
 
 type Call = { method: string; url: string; auth?: string; body: string };
-let server: Server, calls: Call[] = [], execReply: object[], disk: Record<string, string> = {}, ada: User, ben: User;
+let server: Server, calls: Call[] = [], execReply: object[], disk: Record<string, string> = {}, onCommand: Record<string, string> = {}, ada: User, ben: User;
 const call = (name: string, args: unknown) => ({ id: `${name}-${Math.random()}`, name, arguments: JSON.stringify(args) });
 const reply = (r: Partial<Reply>): Reply => ({ text: "", toolCalls: [], provider: "t", model: "t", usage: { input: 1, output: 1 }, cutOff: false, ...r });
 const script = (...steps: (Partial<Reply> | Error)[]) => {
@@ -30,6 +30,7 @@ beforeAll(async () => {
       if (req.method === "POST" && url === "/sprites") { made.add(JSON.parse(body).name); return res.end("{}"); }
       if (!made.has(name)) { res.statusCode = 404; return res.end("{}"); }
       if (url.endsWith("/exec") && body.includes("readFileSync")) return res.end(JSON.stringify({ type: "stdout", data: JSON.stringify(disk) }));
+      if (url.endsWith("/exec")) disk = { ...disk, ...onCommand };
       if (url.endsWith("/exec")) return res.end(execReply.map((e) => JSON.stringify(e)).join("\n"));
       res.end(JSON.stringify({ url: `https://${name}.example` }));
     });
@@ -40,7 +41,7 @@ beforeAll(async () => {
   [ada, ben] = [await register({ name: "a", email: "a@example.com", password: "a long password", code: "" }), await register({ name: "b", email: "b@example.com", password: "a long password", code: "" })];
 });
 afterAll(() => { server.close(); vi.unstubAllEnvs(); });
-beforeEach(() => { calls = []; execReply = [{ type: "stdout", data: "ok\n" }, { type: "exec", exit_status: 0 }]; });
+beforeEach(() => { calls = []; disk = {}; onCommand = {}; execReply = [{ type: "stdout", data: "ok\n" }, { type: "exec", exit_status: 0 }]; });
 
 describe("the workspace", () => {
   it("is one Sprite for each person, named out of reach of the connectors, with a closed network", async () => {
@@ -73,11 +74,11 @@ describe("building", () => {
     execReply = [{ type: "stdout", data: "1 failed" }, { type: "exec", exit_status: 1 }];
     const { model, seen } = script(
       { toolCalls: [call("create_project", { name: "Tasks", goal: "A task app" })] },
-      { toolCalls: [call("add_steps", { steps: ["Write the app"] }), call("write_file", { path: "../../escape", content: "x" })] },
+      { toolCalls: [call("add_steps", { steps: ["Write the app"] }), call("write_file", { path: "../../escape", content: "x", rules: [] })] },
       { toolCalls: [call("write_file", { path: "src/task-list.tsx", content: "export {}", rules: ["R1", "R99", "junk"] }), call("run_command", { command: "npm test", purpose: "Run the tests" }), call("set_step", { number: 1, status: "failed", note: "A test fails" })] },
       { text: "One test fails." },
     );
-    disk = { "src/task-list.tsx": "export {} // patched by a command" };
+    onCommand = { "src/task-list.tsx": "export {} // patched by a command" };
     const r = await startRun(ada.id, "Build a task app", {}, model);
     await r.finished;
     expect(seen[1]!.messages[0]!.content).toContain("R1 [code] Name React files in kebab-case");
@@ -108,7 +109,7 @@ describe("building", () => {
     const project = await createProject(ada.id, "Edit", "Edits");
     disk = { "a.ts": "const a = 1;\nconst b = 1;\n" };
     const { model, seen } = script({ toolCalls: [
-      call("write_file", { path: "b.tsx", content: "export const x = (\n  <p>hi</p>\n);\nconst y = = 2;" }),
+      call("write_file", { path: "b.tsx", content: "export const x = (\n  <p>hi</p>\n);\nconst y = = 2;", rules: [] }),
       call("edit_file", { path: "a.ts", old_text: "= 1", new_text: "= 2" }),
       call("edit_file", { path: "a.ts", old_text: "a = 1", new_text: "a = (" }),
       call("edit_file", { path: "a.ts", old_text: "a = 1", new_text: "a = 2" }),
@@ -121,6 +122,15 @@ describe("building", () => {
     expect(said[3]).toContain("a.ts");
     expect((await getFile(ada.id, project.id, "a.ts"))!.content).toBe("const a = 2;\nconst b = 1;\n");
     expect(await getFile(ada.id, project.id, "b.tsx")).toBeUndefined();
+  });
+  it("does not replace a file it has not read", async () => {
+    const project = await createProject(ada.id, "Guard", "Keep config");
+    disk = { "next.config.ts": "export default { tailwind: 1 };" };
+    const write = () => call("write_file", { path: "next.config.ts", content: "export default { tailwind: 1, more: 2 };", rules: [] });
+    const { model, seen } = script({ toolCalls: [write()] }, { toolCalls: [write()] }, { text: "ok" });
+    await (await startRun(ada.id, "config", { projectId: project.id }, model)).finished;
+    expect(seen[1]!.messages.at(-1)!.content).toMatch(/already exists.*tailwind: 1/s);
+    expect(seen[2]!.messages.at(-1)!.content).toContain("written");
   });
   it("does not start the same project twice at once", async () => {
     const project = await createProject(ada.id, "Once", "Only once");
