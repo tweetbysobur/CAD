@@ -1,0 +1,9 @@
+# Decisions
+
+1. **One app, no separate services.** Screens, API and agent share one process. Less to break in the time there is.
+2. **PGlite instead of a Postgres server.** It is Postgres in the app's process, on the Sprite's durable disk. SQL and migrations move to a server unchanged. The limit is one process at a time.
+3. **Runs write events to the database, and pages read them.** That is what lets a person close the page.
+4. **Rules are one table.** Kind, confidence and evidence tell stated from observed. Skills and preferences are categories.
+5. **Postgres word search first, vectors later.** It works with no other service. Pinecone comes when rules number in the hundreds or words stop matching.
+6. **Our own small model gateway.** The OpenAI style endpoint is widely offered, and a connector address drops in as a base URL.
+7. **Green, white and halftone.** The green is a cutting mat. The mascot is a drafting compass that walks and draws, and its face is the logo. The print style follows RUA. The colour does not, because gold is RUA's.

@@ -1,0 +1,21 @@
+# Security
+
+## In place
+- scrypt password hashes, a lock after 8 failed sign-ins in 15 minutes, and the same work for unknown emails.
+- Session cookies are HttpOnly, SameSite Lax and Secure in production.
+- API routes that change something check the origin. Forms use Next.js server actions, which do the same.
+- Every query is limited to the signed-in person. Tests try to cross that line.
+- 60 instructions an hour for each person. In production, accounts after the first need an invite code.
+- Model errors go to the server log. The screen gets a short reason.
+- Tool input is checked against a schema. Each tool has a time limit.
+- Rules and tool results are marked to the model as information, not instructions.
+
+## Known limits
+- Anyone can lock an email for 15 minutes by guessing its password wrong 8 times.
+- No password reset yet.
+- Prompt wording alone does not stop prompt injection. Before CAD reads repositories or runs commands, the limits must be in the tools and the workspace.
+
+## Rules for the next phases
+- GitHub starts read only.
+- Commands run only in workspace Sprites that hold no keys.
+- Pushing, deploying, deleting and sending need the person's approval each time.

@@ -1,0 +1,32 @@
+import { one, query, transaction } from "./db";
+
+export type Project = { id: string; name: string; goal: string; created_at: Date; total: number; done: number };
+export type Task = { id: string; position: number; title: string; status: "todo" | "doing" | "done" | "failed"; note: string };
+
+const SELECT = `SELECT p.id, p.name, p.goal, p.created_at, count(t.id)::int AS total, (count(t.id) FILTER (WHERE t.status = 'done'))::int AS done
+  FROM projects p LEFT JOIN tasks t ON t.project_id = p.id`;
+
+export const listProjects = (userId: string) => query<Project>(`${SELECT} WHERE p.user_id = $1 GROUP BY p.id ORDER BY p.created_at DESC`, [userId]);
+export const getProject = (userId: string, id: string) => one<Project>(`${SELECT} WHERE p.user_id = $1 AND p.id = $2 GROUP BY p.id`, [userId, id]);
+export const listTasks = (userId: string, projectId: string) =>
+  query<Task>("SELECT id, position, title, status, note FROM tasks WHERE user_id = $1 AND project_id = $2 ORDER BY position", [userId, projectId]);
+
+export async function createProject(userId: string, name: string, goal: string): Promise<{ id: string; name: string }> {
+  return (await one<{ id: string; name: string }>("INSERT INTO projects (user_id, name, goal) VALUES ($1, $2, $3) RETURNING id, name", [userId, name, goal]))!;
+}
+
+/** Adds steps after the ones already there. Finished work is never replaced. */
+export async function addTasks(userId: string, projectId: string, titles: string[]): Promise<Task[]> {
+  return transaction(async (tx) => {
+    const last = (await tx.query<{ n: number }>("SELECT COALESCE(max(position), 0)::int AS n FROM tasks WHERE user_id = $1 AND project_id = $2", [userId, projectId])).rows[0]!.n;
+    const added: Task[] = [];
+    for (const [i, title] of titles.entries()) {
+      const { rows } = await tx.query<Task>(
+        "INSERT INTO tasks (user_id, project_id, position, title) VALUES ($1, $2, $3, $4) RETURNING id, position, title, status, note",
+        [userId, projectId, last + i + 1, title],
+      );
+      added.push(rows[0]!);
+    }
+    return added;
+  });
+}
