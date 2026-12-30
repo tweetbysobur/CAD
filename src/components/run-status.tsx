@@ -1,5 +1,5 @@
 const WORDS: Record<string, [string, string]> = {
-  queued: ["Waiting", "bg-edge"], running: ["Working", "bg-mat-text"], done: ["Done", "bg-mat-text"], failed: ["Failed", "bg-bad"], stopped: ["Stopped", "bg-edge"],
+  queued: ["Waiting", "bg-edge"], running: ["Working", "bg-mat-text"], done: ["Done", "bg-mat-text"], passed: ["Passed", "bg-mat-text"], failed: ["Failed", "bg-bad"], stopped: ["Stopped", "bg-edge"],
   todo: ["To do", "bg-edge"], doing: ["In progress", "bg-mat-text"],
 };
 export function RunStatus({ status }: { status: string }) {

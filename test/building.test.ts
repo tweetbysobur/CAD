@@ -1,0 +1,116 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { startRun } from "@/lib/agent/run";
+import { register, type User } from "@/lib/auth";
+import { getFile, listCommands, listFiles } from "@/lib/building";
+import { ModelError, type Reply, type Request } from "@/lib/model/gateway";
+import { createProject, getProject, listTasks } from "@/lib/projects";
+import { stateRule } from "@/lib/rules";
+import { transcript } from "@/lib/transcript";
+import { inside, run, spriteFor } from "@/lib/workspace";
+
+type Call = { method: string; url: string; auth?: string; body: string };
+let server: Server, calls: Call[] = [], execReply: object[], ada: User, ben: User;
+const call = (name: string, args: unknown) => ({ id: `${name}-${Math.random()}`, name, arguments: JSON.stringify(args) });
+const reply = (r: Partial<Reply>): Reply => ({ text: "", toolCalls: [], provider: "t", model: "t", usage: { input: 1, output: 1 }, cutOff: false, ...r });
+const script = (...steps: (Partial<Reply> | Error)[]) => {
+  const seen: Request[] = [];
+  return { seen, model: async (r: Request) => { seen.push({ ...r, messages: structuredClone(r.messages) }); const next = steps.shift()!; if (next instanceof Error) { r.onText?.("half a sent"); throw next; } r.onText?.(next.text ?? ""); return reply(next); } };
+};
+
+beforeAll(async () => {
+  const made = new Set<string>();
+  server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += d)).on("end", () => {
+      const url = decodeURIComponent(req.url!);
+      calls.push({ method: req.method!, url, auth: req.headers.authorization, body });
+      const name = url.split("/")[2]?.split("?")[0] ?? "";
+      if (req.method === "POST" && url === "/sprites") { made.add(JSON.parse(body).name); return res.end("{}"); }
+      if (!made.has(name)) { res.statusCode = 404; return res.end("{}"); }
+      if (url.endsWith("/exec")) return res.end(execReply.map((e) => JSON.stringify(e)).join("\n"));
+      res.end(JSON.stringify({ url: `https://${name}.example` }));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  vi.stubEnv("SPRITES_API_URL", `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+  vi.stubEnv("SPRITES_TOKEN", "limited-key");
+  [ada, ben] = [await register({ name: "a", email: "a@example.com", password: "a long password", code: "" }), await register({ name: "b", email: "b@example.com", password: "a long password", code: "" })];
+});
+afterAll(() => { server.close(); vi.unstubAllEnvs(); });
+beforeEach(() => { calls = []; execReply = [{ type: "stdout", data: "ok\n" }, { type: "exec", exit_status: 0 }]; });
+
+describe("the workspace", () => {
+  it("is one Sprite for each person, named out of reach of the connectors, with a closed network", async () => {
+    await run(ada.id, "p", "true", 10);
+    expect(spriteFor(ada.id)).toMatch(/^build-/);
+    expect(spriteFor(ada.id)).not.toBe(spriteFor(ben.id));
+    const policy = calls.find((c) => c.url.endsWith("/policy/network"))!;
+    expect(JSON.parse(policy.body).rules.map((r: { domain: string }) => r.domain)).toEqual(["registry.npmjs.org", "fonts.googleapis.com", "fonts.gstatic.com"]);
+    expect(calls.findIndex((c) => c === policy)).toBeLessThan(calls.findIndex((c) => c.url.endsWith("/exec")));
+    expect(calls.map((c) => c.body).join()).not.toContain("limited-key");
+  });
+  it("refuses paths that leave the project", () => {
+    for (const bad of ["../x", "/etc/passwd", "a/../../x", "", ".", "a\nb"]) expect(() => inside(bad)).toThrow("not a path");
+    expect(inside("./src//app/../page.tsx")).toBe("src/page.tsx");
+  });
+  it("reports a failed, a cut off and a very long command as they were", async () => {
+    execReply = [{ type: "stderr", data: "\u001b[31mbroken\u001b[0m\n" }, { type: "exec", exit_status: 2 }];
+    expect(await run(ada.id, "p", "x", 10)).toMatchObject({ exitCode: 2, output: "broken" });
+    execReply = [{ type: "stdout", data: "so far" }, { type: "error", error: { code: "exec_timeout" } }];
+    expect(await run(ada.id, "p", "x", 10)).toMatchObject({ exitCode: null, output: "so far\nStopped after 10 seconds." });
+    execReply = [{ type: "stdout", data: `first${"x".repeat(50_000)}last` }, { type: "exec", exit_status: 0 }];
+    const { output } = await run(ada.id, "p", "x", 10);
+    expect(output.startsWith("first") && output.endsWith("last") && output.length < 6100).toBe(true);
+  });
+});
+
+describe("building", () => {
+  it("keeps files with the rules behind them, and real command results", async () => {
+    await stateRule(ada.id, { category: "code", statement: "Name React files in kebab-case", from: "test" });
+    execReply = [{ type: "stdout", data: "1 failed" }, { type: "exec", exit_status: 1 }];
+    const { model, seen } = script(
+      { toolCalls: [call("create_project", { name: "Tasks", goal: "A task app" })] },
+      { toolCalls: [call("add_steps", { steps: ["Write the app"] }), call("write_files", { files: [{ path: "src/task-list.tsx", content: "export {}", rules: ["R1", "R99", "junk"] }, { path: "../../escape", content: "x" }] })] },
+      { toolCalls: [call("write_files", { files: [{ path: "src/task-list.tsx", content: "export {}", rules: ["R1", "R99", "junk"] }] }), call("run_command", { command: "npm test", purpose: "Run the tests" }), call("set_step", { number: 1, status: "failed", note: "A test fails" })] },
+      { text: "One test fails." },
+    );
+    const r = await startRun(ada.id, "Build a task app", {}, model);
+    await r.finished;
+    expect(seen[1]!.messages[0]!.content).toContain("R1 [code] Name React files in kebab-case");
+    const [turn] = await transcript(ada.id, r.conversationId);
+    const tools = turn!.parts.filter((p) => p.type === "tool");
+    expect(tools.map((t) => t.state)).toEqual(["ok", "ok", "failed", "ok", "failed", "ok"]);
+    expect(tools[4]).toMatchObject({ label: "Run the tests", problem: "Exit code 1", detail: "$ npm test\n1 failed" });
+    const { project_id: id } = (await (await import("@/lib/db")).one<{ project_id: string }>("SELECT project_id FROM conversations WHERE id = $1", [r.conversationId]))!;
+    expect((await listFiles(ada.id, id)).map((f) => f.path)).toEqual(["src/task-list.tsx"]);
+    expect((await getFile(ada.id, id, "src/task-list.tsx"))!.rules).toEqual([{ statement: "Name React files in kebab-case", evidence: [{ label: "test" }] }]);
+    expect((await listCommands(ada.id, id))[0]).toMatchObject({ command: "npm test", exit_code: 1, output: "1 failed" });
+    expect((await listTasks(ada.id, id))[0]).toMatchObject({ status: "failed", note: "A test fails" });
+    expect(await getFile(ben.id, id, "src/task-list.tsx")).toBeUndefined();
+    expect(await listCommands(ben.id, id)).toEqual([]);
+  });
+  it("offers the app's address only after the app answered", async () => {
+    const project = await createProject(ada.id, "App", "An app");
+    const start = { toolCalls: [call("start_app", { command: "npx next start -p 8080" })] };
+    execReply = [{ type: "stdout", data: "HTTP 500" }, { type: "exec", exit_status: 1 }];
+    await (await startRun(ada.id, "start", { projectId: project.id }, script(start, { text: "It fails." }).model)).finished;
+    expect((await getProject(ada.id, project.id))!.app_url).toBeNull();
+    execReply = [{ type: "stdout", data: "HTTP 200" }, { type: "exec", exit_status: 0 }];
+    await (await startRun(ada.id, "start", { projectId: project.id }, script({ toolCalls: [call("start_app", { command: "npx next start -p 8080" })] }, { text: "Up." }).model)).finished;
+    expect((await getProject(ada.id, project.id))!.app_url).toBe(`https://${spriteFor(ada.id)}.example`);
+  });
+  it("carries on after a dropped connection, without the half sentence", async () => {
+    const r = await startRun(ada.id, "hello", {}, script(new ModelError("dropped", true), { text: "Hello." }).model);
+    await r.finished;
+    const [turn] = await transcript(ada.id, r.conversationId);
+    expect(turn).toMatchObject({ status: "done", parts: [{ type: "text", text: "Hello." }] });
+  });
+  it("always sends the instruction, however long the run gets", async () => {
+    const { model, seen } = script(...Array.from({ length: 60 }, () => ({ toolCalls: [call("list_projects", {})] })), { text: "Done." });
+    await (await startRun(ada.id, "The first instruction", {}, model)).finished;
+    expect(seen.at(-1)!.messages[1]).toEqual({ role: "user", content: "The first instruction" });
+    expect(seen.at(-1)!.messages).toHaveLength(122);
+  });
+});

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { RunStatus } from "@/components/run-status";
+import { listCommands, listFiles } from "@/lib/building";
 import { query } from "@/lib/db";
 import { getProject, listTasks } from "@/lib/projects";
 import { requireUser } from "@/lib/session";
@@ -12,15 +13,20 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const project = z.uuid().safeParse(id).success ? await getProject(user.id, id) : undefined;
   if (!project) notFound();
-  const [tasks, talks] = await Promise.all([
+  const [tasks, files, commands, talks] = await Promise.all([
     listTasks(user.id, id),
+    listFiles(user.id, id),
+    listCommands(user.id, id),
     query<{ id: string; title: string }>("SELECT id, title FROM conversations WHERE user_id = $1 AND project_id = $2 ORDER BY updated_at DESC", [user.id, id]),
   ]);
   return (
     <div className="space-y-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 basis-72 space-y-2"><h1>{project.name}</h1><p className="max-w-prose text-soft">{project.goal}</p></div>
-        <Link href={`/workspace?project=${id}`} className="btn">Work on this with CAD</Link>
+        <div className="flex flex-wrap gap-2">
+          {project.app_url && <a href={project.app_url} target="_blank" rel="noreferrer" className="btn btn-quiet">Open the app</a>}
+          <Link href={`/workspace?project=${id}`} className="btn">Work on this with CAD</Link>
+        </div>
       </header>
       <section className="space-y-3">
         <h2>Plan</h2>
@@ -36,6 +42,39 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </ol>
         ) : <p className="text-soft">No plan yet. Ask CAD to plan this project.</p>}
       </section>
+      {files.length > 0 && (
+        <section className="space-y-3">
+          <h2>Files CAD wrote</h2>
+          <ul className="card divide-y divide-line">
+            {files.map((f) => (
+              <li key={f.path}>
+                <Link href={`/projects/${id}/file?path=${encodeURIComponent(f.path)}`} className="flex items-baseline justify-between gap-4 px-4 py-3 hover:bg-mat-pale sm:px-5">
+                  <span className="min-w-0 truncate font-mono text-sm">{f.path}</span>
+                  <span className="shrink-0 text-sm text-soft">{f.rules.length ? `${f.rules.length} ${f.rules.length === 1 ? "rule" : "rules"} of yours` : ""}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {commands.length > 0 && (
+        <section className="space-y-3">
+          <h2>Commands CAD ran, latest first</h2>
+          <ul className="card divide-y divide-line">
+            {commands.map((c) => (
+              <li key={c.id}>
+                <details>
+                  <summary className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-mat-pale sm:px-5">
+                    <span className="min-w-0 truncate">{c.purpose}</span>
+                    <RunStatus status={c.exit_code === 0 ? "passed" : "failed"} />
+                  </summary>
+                  <pre className="max-h-96 overflow-auto border-t border-line p-4 font-mono text-xs whitespace-pre-wrap wrap-anywhere">{`$ ${c.command}\n${c.output}\n\n${c.exit_code === null ? "Did not finish" : `Exit code ${c.exit_code}`}, ${(c.duration_ms / 1000).toFixed(1)} seconds`}</pre>
+                </details>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {talks.length > 0 && (
         <section className="space-y-3">
           <h2>Conversations</h2>

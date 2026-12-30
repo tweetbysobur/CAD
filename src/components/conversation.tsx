@@ -5,7 +5,7 @@ import Markdown from "react-markdown";
 import { apply, type Turn } from "@/lib/turn";
 import { Mascot } from "./mascot";
 
-const EVENTS = ["rules", "text", "tool_start", "tool_end", "end"];
+const EVENTS = ["rules", "text", "retry", "tool_start", "tool_end", "end"];
 
 export function Conversation({ id, initial, projectId }: { id?: string; initial: Turn[]; projectId?: string }) {
   const [turns, setTurns] = useState(initial);
@@ -94,10 +94,12 @@ function TurnView({ turn }: { turn: Turn }) {
       {turn.parts.map((p, i) => p.type === "text"
         ? <div key={i} className="prose max-w-prose wrap-anywhere"><Markdown>{p.text}</Markdown></div>
         : (
-          <p key={i} className="flex items-start gap-3 text-sm">
+          <div key={i} className="flex items-start gap-3 text-sm">
             <span className={`mt-1.5 size-2 shrink-0 rounded-full ${p.state === "failed" ? "bg-bad" : p.state === "ok" ? "bg-mat-text" : "bg-edge"}`} />
-            <span className="wrap-anywhere">{p.label}{p.state === "running" && <span className="text-soft">, in progress</span>}{p.state === "failed" && <span className="text-bad">. Failed: {p.problem}</span>}</span>
-          </p>
+            <span className="min-w-0 flex-1 wrap-anywhere">{p.label}{p.state === "running" && <span className="text-soft">, in progress</span>}{p.state === "failed" && <span className="text-bad">. Failed: {p.problem}</span>}
+              {p.detail && <details className="mt-1"><summary className="w-fit text-mat-text">Output</summary><pre className="mt-2 max-h-80 overflow-auto rounded-[10px] border border-line bg-paper p-3 font-mono text-xs whitespace-pre-wrap">{p.detail}</pre></details>}
+            </span>
+          </div>
         ))}
       {running && <div className="flex items-end gap-3 text-soft" role="status"><Mascot height={52} walking /> Working. You can close this page.</div>}
       {turn.status === "failed" && <p className="text-bad">This run failed. {turn.error}</p>}

@@ -1,9 +1,9 @@
 import { one, query, transaction } from "./db";
 
-export type Project = { id: string; name: string; goal: string; created_at: Date; total: number; done: number };
+export type Project = { id: string; name: string; goal: string; app_url: string | null; created_at: Date; total: number; done: number };
 export type Task = { id: string; position: number; title: string; status: "todo" | "doing" | "done" | "failed"; note: string };
 
-const SELECT = `SELECT p.id, p.name, p.goal, p.created_at, count(t.id)::int AS total, (count(t.id) FILTER (WHERE t.status = 'done'))::int AS done
+const SELECT = `SELECT p.id, p.name, p.goal, p.app_url, p.created_at, count(t.id)::int AS total, (count(t.id) FILTER (WHERE t.status = 'done'))::int AS done
   FROM projects p LEFT JOIN tasks t ON t.project_id = p.id`;
 
 export const listProjects = (userId: string) => query<Project>(`${SELECT} WHERE p.user_id = $1 GROUP BY p.id ORDER BY p.created_at DESC`, [userId]);
@@ -13,6 +13,10 @@ export const listTasks = (userId: string, projectId: string) =>
 
 export async function createProject(userId: string, name: string, goal: string): Promise<{ id: string; name: string }> {
   return (await one<{ id: string; name: string }>("INSERT INTO projects (user_id, name, goal) VALUES ($1, $2, $3) RETURNING id, name", [userId, name, goal]))!;
+}
+
+export async function setTask(userId: string, projectId: string, position: number, status: Task["status"], note: string): Promise<boolean> {
+  return (await query("UPDATE tasks SET status = $4, note = $5, updated_at = now() WHERE user_id = $1 AND project_id = $2 AND position = $3 RETURNING id", [userId, projectId, position, status, note])).length > 0;
 }
 
 /** Adds steps after the ones already there. Finished work is never replaced. */

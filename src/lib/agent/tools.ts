@@ -1,20 +1,24 @@
 import { z } from "zod";
+import { getFile, listCommands, listFiles, saveFile } from "../building";
 import { one, query } from "../db";
 import type { ToolSpec } from "../model/gateway";
-import { addTasks, createProject, getProject, listProjects, listTasks } from "../projects";
-import { CATEGORIES, category, findRules, stateRule, statement } from "../rules";
+import { addTasks, createProject, getProject, listProjects, listTasks, setTask } from "../projects";
+import { CATEGORIES, category, findRules, stateRule, statement, type Rule } from "../rules";
+import { inside, MAX_SECONDS, run, serve, WorkspaceError, workspaceReady, writeFile } from "../workspace";
 
-export type Context = { userId: string; runId: string; conversationId: string; projectId: string | null };
+export type Context = { userId: string; runId: string; conversationId: string; projectId: string | null; rules: Rule[]; signal: AbortSignal };
 
 type Tool<S extends z.ZodType = z.ZodType> = {
   description: string;
   input: S;
   /** What the person sees while it runs. */
   label: (input: z.infer<S>) => string;
-  /** `project` tools are offered only when a project is open. */
-  needs?: "project";
+  /** `project` tools are offered only when a project is open, `workspace` tools only when CAD can also build. */
+  needs?: "project" | "workspace";
   timeoutMs?: number;
   run: (input: z.infer<S>, context: Context) => Promise<unknown>;
+  /** Anything the person should be able to open, and whether the work itself succeeded. */
+  show?: (output: any) => { detail?: string; problem?: string };
 };
 const tool = <S extends z.ZodType>(t: Tool<S>) => t as unknown as Tool;
 
@@ -51,7 +55,7 @@ export const TOOLS: Record<string, Tool> = {
       const project = await getProject(c.userId, i.project_id);
       if (!project) throw new ToolError("There is no such project.");
       await attach(c, project.id);
-      return { opened: project.name, goal: project.goal, steps: await steps(c) };
+      return { opened: project.name, goal: project.goal, steps: await steps(c), files: (await listFiles(c.userId, project.id)).map((f) => f.path), last_commands: (await listCommands(c.userId, project.id, 5)).map((x) => ({ purpose: x.purpose, exit_code: x.exit_code })) };
     },
   }),
   create_project: tool({
@@ -81,6 +85,70 @@ export const TOOLS: Record<string, Tool> = {
     label: () => "Reading the plan",
     run: async (_, c) => ({ steps: await steps(c) }),
   }),
+  set_step: tool({
+    description: "Record where a step of the plan stands. Mark it doing when you begin and done only after its result was checked.",
+    needs: "project",
+    input: z.object({ number: z.number().int().positive(), status: z.enum(["todo", "doing", "done", "failed"]), note: z.string().max(300).default("") }),
+    label: (i) => `Step ${i.number}: ${{ todo: "to do", doing: "started", done: "done", failed: "failed" }[i.status]}`,
+    run: async (i, c) => {
+      if (!(await setTask(c.userId, c.projectId!, i.number, i.status, i.note))) throw new ToolError("There is no step with this number.");
+      return { ok: true };
+    },
+  }),
+  write_files: tool({
+    description: "Create or replace whole text files in the project. For each file, name the rules that shaped it by their ids, such as R3. Name only rules that show in that file, at most four. Write at most 6 files at once.",
+    needs: "workspace",
+    timeoutMs: 120_000,
+    input: z.object({ files: z.array(z.object({ path: z.string().min(1).max(200), content: z.string().max(200_000), rules: z.array(z.string()).max(6).default([]) })).min(1).max(12) }),
+    label: (i) => `Writing ${i.files.map((f) => f.path).join(", ")}`,
+    run: async (i, c) => {
+      const files = i.files.map((f) => ({ ...f, path: inside(f.path) }));
+      for (const f of files) {
+        await writeFile(c.userId, c.projectId!, f.path, f.content, c.signal);
+        const reasons = [...new Set(f.rules)].flatMap((id) => c.rules[Number(id.replace(/^R/i, "")) - 1] ?? []);
+        await saveFile(c.userId, c.projectId!, f.path, f.content, reasons.map((r) => ({ statement: r.statement, evidence: r.evidence })));
+      }
+      return { written: files.map((f) => f.path) };
+    },
+  }),
+  read_file: tool({
+    description: "Read a file you wrote in the project.",
+    needs: "project",
+    input: z.object({ path: z.string().min(1).max(200) }),
+    label: (i) => `Reading ${i.path}`,
+    run: async (i, c) => {
+      const file = await getFile(c.userId, c.projectId!, inside(i.path));
+      if (!file) throw new ToolError(`There is no such file. Files: ${(await listFiles(c.userId, c.projectId!)).map((f) => f.path).join(", ") || "none"}`);
+      return { path: file.path, content: file.content };
+    },
+  }),
+  run_command: tool({
+    description: `Run a shell command in the project folder of the workspace, and get its real exit code and output. For installing, type checks, tests and builds. It must end by itself within ${MAX_SECONDS} seconds, so never start a server with it.`,
+    needs: "workspace",
+    timeoutMs: (MAX_SECONDS + 60) * 1000,
+    input: z.object({ command: z.string().min(1).max(4000), purpose: z.string().min(3).max(120).describe("What this does, for the person. For example: Run the tests"), seconds: z.number().int().min(5).max(MAX_SECONDS).default(120) }),
+    label: (i) => i.purpose,
+    run: async (i, c) => {
+      const r = await run(c.userId, c.projectId!, i.command, i.seconds, c.signal);
+      await query("INSERT INTO commands (user_id, project_id, run_id, purpose, command, exit_code, output, duration_ms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)", [c.userId, c.projectId, c.runId, i.purpose, i.command, r.exitCode, r.output, r.durationMs]);
+      return { command: i.command, exit_code: r.exitCode, output: r.output };
+    },
+    show: (o) => ({ detail: `$ ${o.command}\n${o.output}`.trim(), problem: o.exit_code === 0 ? undefined : o.exit_code === null ? "It did not finish" : `Exit code ${o.exit_code}` }),
+  }),
+  start_app: tool({
+    description: "Start the built app and keep it running. The command must serve on port 8080 and address 0.0.0.0, for example: npx next start -p 8080 -H 0.0.0.0. It then loads a page and gives you the real reply.",
+    needs: "workspace",
+    timeoutMs: 120_000,
+    input: z.object({ command: z.string().min(3).max(1000), check_path: z.string().regex(/^\/[\w\-./?=&%]*$/).default("/") }),
+    label: () => "Starting the app",
+    run: async (i, c) => {
+      const url = await serve(c.userId, c.projectId!, i.command);
+      const check = await run(c.userId, c.projectId!, `for n in $(seq 25); do code=$(curl -s -m 10 -o /tmp/page -w '%{http_code}' 'http://localhost:8080${i.check_path}'); [ "$code" != 000 ] && break; sleep 1; done; echo "HTTP $code"; head -c 1500 /tmp/page; [ "$code" -ge 200 ] && [ "$code" -lt 400 ]`, 90, c.signal);
+      if (check.exitCode === 0) await query("UPDATE projects SET app_url = $3 WHERE id = $1 AND user_id = $2", [c.projectId, c.userId, url]);
+      return { works: check.exitCode === 0, reply: check.output };
+    },
+    show: (o) => ({ detail: o.reply, problem: o.works ? undefined : "The app did not answer properly" }),
+  }),
 };
 
 async function attach(c: Context, projectId: string) {
@@ -89,15 +157,17 @@ async function attach(c: Context, projectId: string) {
 }
 const steps = async (c: Context) => (await listTasks(c.userId, c.projectId!)).map((t) => ({ number: t.position, title: t.title, status: t.status, note: t.note }));
 
-export const offered = (c: Context): ToolSpec[] =>
-  Object.entries(TOOLS).filter(([, t]) => t.needs !== "project" || c.projectId).map(([name, t]) => ({ name, description: t.description, parameters: z.toJSONSchema(t.input, { io: "input" }) }));
+const available = (t: Tool, c: Context) => !t.needs || (Boolean(c.projectId) && (t.needs === "project" || workspaceReady()));
 
-export type Outcome = { ok: boolean; label: string; output: string };
+export const offered = (c: Context): ToolSpec[] =>
+  Object.entries(TOOLS).filter(([, t]) => available(t, c)).map(([name, t]) => ({ name, description: t.description, parameters: z.toJSONSchema(t.input, { io: "input" }) }));
+
+export type Outcome = { ok: boolean; label: string; output: string; detail?: string; problem?: string };
 
 /** Runs one tool. A failure becomes text the model can read and act on. */
 export async function useTool(name: string, args: string, c: Context, onStart: (label: string) => Promise<void>): Promise<Outcome> {
   const t = TOOLS[name];
-  if (!t || (t.needs === "project" && !c.projectId)) return { ok: false, label: `Unknown tool ${name}`, output: "This tool is not available now." };
+  if (!t || !available(t, c)) return { ok: false, label: `Unknown tool ${name}`, output: "This tool is not available now." };
   let raw: unknown;
   try { raw = JSON.parse(args || "{}"); } catch { return { ok: false, label: name, output: "The arguments were not valid JSON." }; }
   const input = t.input.safeParse(raw);
@@ -107,10 +177,13 @@ export async function useTool(name: string, args: string, c: Context, onStart: (
   let timer: NodeJS.Timeout | undefined;
   try {
     const limit = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new ToolError("This took too long and was given up.")), t.timeoutMs ?? 20_000); });
-    return { ok: true, label, output: JSON.stringify(await Promise.race([t.run(input.data, c), limit])) };
+    const output = await Promise.race([t.run(input.data, c), limit]);
+    const shown = t.show?.(output);
+    return { ok: !shown?.problem, label, output: JSON.stringify(output), ...shown };
   } catch (error) {
-    if (!(error instanceof ToolError)) console.error("tool failed", name, error);
-    return { ok: false, label, output: error instanceof ToolError ? error.message : "The tool failed because of an internal error." };
+    const known = error instanceof ToolError || error instanceof WorkspaceError;
+    if (!known && !c.signal.aborted) console.error("tool failed", name, error);
+    return { ok: false, label, output: known ? error.message : "The tool failed because of an internal error." };
   } finally {
     clearTimeout(timer);
   }

@@ -1,0 +1,111 @@
+import { createHash } from "node:crypto";
+import path from "node:path";
+
+/**
+ * A person's workspace: a Sprite of their own where CAD builds. It holds no key, it can reach
+ * only the hosts below, and the connectors refuse it because of its name.
+ */
+export class WorkspaceError extends Error {}
+
+const API = () => process.env.SPRITES_API_URL ?? "https://api.sprites.dev/v1";
+const HOSTS = ["registry.npmjs.org", "fonts.googleapis.com", "fonts.gstatic.com"];
+const HOME = "/home/sprite/projects";
+/** The connection to the API closes after five silent minutes, so a command gets less. */
+export const MAX_SECONDS = 280;
+const OUTPUT = 6000;
+
+export const workspaceReady = () => Boolean(process.env.SPRITES_TOKEN);
+/** The token may only touch names that start with `build-`. */
+export const spriteFor = (userId: string) => `build-${createHash("sha256").update(userId).digest("hex").slice(0, 16)}`;
+export const folder = (projectId: string) => `${HOME}/${projectId}`;
+
+async function api(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+  if (!workspaceReady()) throw new WorkspaceError("CAD has no key to create workspaces yet.");
+  const limit = AbortSignal.timeout((MAX_SECONDS + 20) * 1000);
+  for (let attempt = 1; ; attempt++) {
+    const response = await fetch(API() + url, {
+      method,
+      signal: signal ? AbortSignal.any([signal, limit]) : limit,
+      headers: { authorization: `Bearer ${process.env.SPRITES_TOKEN}`, "sprites-api-version": "2026-12-01", ...(typeof body === "string" ? {} : { "content-type": "application/json" }) },
+      body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
+    });
+    if (![429, 502, 503].includes(response.status) || attempt === 4) return response;
+    await response.body?.cancel();
+    await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+  }
+}
+
+async function expectOk(response: Response, doing: string): Promise<Response> {
+  if (response.ok) return response;
+  console.error("sprites api", doing, response.status, (await response.text()).slice(0, 500));
+  throw new WorkspaceError(`The workspace could not ${doing}. Fly.io answered with error ${response.status}.`);
+}
+
+const opening = new Map<string, Promise<string>>();
+/** Creates the workspace on first use, and closes its network to everything but the hosts above. */
+export function openWorkspace(userId: string): Promise<string> {
+  const name = spriteFor(userId);
+  const ready = opening.get(name) ?? (async () => {
+    const found = await api("GET", `/sprites/${name}`);
+    if (found.status === 404) await expectOk(await api("POST", "/sprites", { name }), "be created");
+    else await expectOk(found, "be opened");
+    // Also when it exists: creation may have stopped before this step.
+    await expectOk(await api("POST", `/sprites/${name}/policy/network`, { rules: HOSTS.map((domain) => ({ action: "allow", domain })) }), "be closed off");
+    return name;
+  })();
+  opening.set(name, ready);
+  ready.catch(() => opening.delete(name));
+  return ready;
+}
+
+/** A path inside the project. Anything that would leave it is refused. */
+export function inside(file: string): string {
+  const clean = path.posix.normalize(file.replace(/^\.\//, ""));
+  if (!clean || clean === "." || clean.startsWith("/") || clean.startsWith("..") || /[\0\n]/.test(clean)) throw new WorkspaceError(`"${file}" is not a path inside the project.`);
+  return clean;
+}
+
+export async function writeFile(userId: string, projectId: string, file: string, content: string, signal?: AbortSignal): Promise<void> {
+  const name = await openWorkspace(userId);
+  const query = new URLSearchParams({ path: `${folder(projectId)}/${inside(file)}`, mkdirParents: "true" });
+  await expectOk(await api("PUT", `/sprites/${name}/fs/write?${query}`, content, signal), "save a file");
+}
+
+export type Result = { exitCode: number | null; output: string; durationMs: number };
+
+/** Runs a shell command in the project folder. A command that fails is a result, not an error. */
+export async function run(userId: string, projectId: string, command: string, seconds: number, signal?: AbortSignal): Promise<Result> {
+  const name = await openWorkspace(userId);
+  const started = Date.now();
+  const response = await expectOk(await api("POST", `/sprites/${name}/exec`, {
+    argv: ["/bin/bash", "-lc", `mkdir -p "$1" && cd "$1" && eval "$2" 2>&1`, "cad", folder(projectId), command],
+    env: { CI: "1", NEXT_TELEMETRY_DISABLED: "1", NO_COLOR: "1" },
+    timeout_ms: Math.min(seconds, MAX_SECONDS) * 1000,
+  }, signal), "run the command");
+
+  let output = "", exitCode: number | null = null, problem = "";
+  for (const line of (await response.text()).split("\n")) {
+    if (!line.trim()) continue;
+    const event = JSON.parse(line) as { type: string; data?: string; exit_status?: number; error?: { code: string } };
+    if (event.type === "stdout" || event.type === "stderr") output += event.data ?? "";
+    if (event.type === "exec") exitCode = event.exit_status ?? null;
+    if (event.type === "error") problem = event.error?.code === "exec_timeout" ? `Stopped after ${seconds} seconds.` : "The workspace cut this command off.";
+  }
+  const text = output.replace(/\u001b\[[0-9;?]*[A-Za-z]/g, "").replace(/\0/g, "").trim();
+  // The end of the output says what happened, and the start says what ran.
+  const short = text.length > OUTPUT ? `${text.slice(0, 1000)}\n[${text.length - OUTPUT} characters left out]\n${text.slice(1000 - OUTPUT)}` : text;
+  return { exitCode, output: [short, problem].filter(Boolean).join("\n"), durationMs: Date.now() - started };
+}
+
+/** Keeps the project's app running on the workspace's web address. One app at a time has that address. */
+export async function serve(userId: string, projectId: string, command: string): Promise<string> {
+  const name = await openWorkspace(userId);
+  await expectOk(await api("PUT", `/sprites/${name}/services/app`, {
+    endpoint: { port: 8080, protocol: "http" }, restart: "always",
+    process: { argv: ["/bin/bash", "-lc", `cd "$1" && export PORT=8080 NODE_ENV=production && exec bash -c "$2"`, "cad", folder(projectId), command] },
+  }), "start the app");
+  await expectOk(await api("POST", `/sprites/${name}/services/app/restart`, {}), "start the app");
+  const sprite = (await (await expectOk(await api("GET", `/sprites/${name}`), "be opened")).json()) as { url?: string };
+  if (!sprite.url) throw new WorkspaceError("The workspace has no web address.");
+  return sprite.url;
+}
