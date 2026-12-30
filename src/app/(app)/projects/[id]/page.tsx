@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { BuildButton } from "@/components/forms";
 import { RunStatus } from "@/components/run-status";
 import { listCommands, listFiles } from "@/lib/building";
-import { query } from "@/lib/db";
+import { one, query } from "@/lib/db";
 import { getProject, listTasks } from "@/lib/projects";
 import { requireUser } from "@/lib/session";
 
@@ -13,10 +14,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const project = z.uuid().safeParse(id).success ? await getProject(user.id, id) : undefined;
   if (!project) notFound();
-  const [tasks, files, commands, talks] = await Promise.all([
+  const [tasks, files, commands, working, talks] = await Promise.all([
     listTasks(user.id, id),
     listFiles(user.id, id),
     listCommands(user.id, id),
+    one<{ conversation_id: string }>("SELECT r.conversation_id FROM runs r JOIN conversations c ON c.id = r.conversation_id WHERE r.user_id = $1 AND c.project_id = $2 AND r.status = 'running' LIMIT 1", [user.id, id]),
     query<{ id: string; title: string }>("SELECT id, title FROM conversations WHERE user_id = $1 AND project_id = $2 ORDER BY updated_at DESC", [user.id, id]),
   ]);
   return (
@@ -25,7 +27,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <div className="min-w-0 flex-1 basis-72 space-y-2"><h1>{project.name}</h1><p className="max-w-prose text-soft">{project.goal}</p></div>
         <div className="flex flex-wrap gap-2">
           {project.app_url && <a href={project.app_url} target="_blank" rel="noreferrer" className="btn btn-quiet">Open the app</a>}
-          <Link href={`/workspace?project=${id}`} className="btn">Work on this with CAD</Link>
+          {!files.length && !working && <BuildButton id={id} />}
+          {working
+            ? <Link href={`/workspace/${working.conversation_id}`} className="btn">See CAD working</Link>
+            : <Link href={`/workspace?project=${id}`} className={`btn ${files.length ? "" : "btn-quiet"}`}>Tell CAD something</Link>}
         </div>
       </header>
       <section className="space-y-3">
@@ -40,7 +45,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               </li>
             ))}
           </ol>
-        ) : <p className="text-soft">No plan yet. Ask CAD to plan this project.</p>}
+        ) : <p className="text-soft">No plan yet. CAD writes one when it starts building.</p>}
       </section>
       {files.length > 0 && (
         <section className="space-y-3">

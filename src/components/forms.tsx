@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { addRuleAction, correctRuleAction, createProjectAction, keepRuleAction, learnAction, registerAction, removeRuleAction, signInAction, type FormState } from "@/app/actions";
+import { addRuleAction, buildProjectAction, correctRuleAction, createProjectAction, keepRuleAction, learnAction, registerAction, removeRuleAction, signInAction, type FormState } from "@/app/actions";
 
 function Problem({ state }: { state: FormState }) {
   return <p role="alert" className="text-bad empty:hidden">{state.problem}</p>;
@@ -141,7 +141,21 @@ export function ProjectForm() {
         <textarea name="goal" className="field min-h-24" required minLength={3} maxLength={1000} defaultValue={state.values?.goal} />
       </label>
       <Problem state={state} />
-      <button className="btn" disabled={busy}>Create project</button>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn" name="then" value="build" disabled={busy}>{busy ? "Starting" : "Build it"}</button>
+        <button className="btn btn-quiet" name="then" value="keep" disabled={busy}>Save for later</button>
+      </div>
+    </form>
+  );
+}
+
+export function BuildButton({ id }: { id: string }) {
+  const [state, action, busy] = useActionState(buildProjectAction, {});
+  return (
+    <form action={action}>
+      <input type="hidden" name="id" value={id} />
+      <button className="btn" disabled={busy}>{busy ? "Starting" : "Build it"}</button>
+      <Problem state={state} />
     </form>
   );
 }

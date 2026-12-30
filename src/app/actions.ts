@@ -4,7 +4,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { AuthError, credentials, register, registration, signIn } from "@/lib/auth";
-import { createProject, getProject } from "@/lib/projects";
+import { RunError, startRun } from "@/lib/agent/run";
+import { createProject } from "@/lib/projects";
 import { GitHubError } from "@/lib/learn/github";
 import { startLearning } from "@/lib/learn/learn";
 import { category, correctRule, keepRule, removeRule, statement, stateRule } from "@/lib/rules";
@@ -86,5 +87,23 @@ export async function createProjectAction(_: FormState, form: FormData): Promise
   }).safeParse(text(form));
   if (!input.success) return { problem: problemOf(input.error), values: text(form) };
   const { id } = await createProject(user.id, input.data.name, input.data.goal);
-  redirect(`/projects/${(await getProject(user.id, id))!.id}`);
+  if (form.get("then") === "keep") redirect(`/projects/${id}`);
+  return await build(user.id, id);
+}
+
+async function build(userId: string, projectId: string): Promise<never> {
+  const { conversationId } = await startRun(userId, "Build this project according to my standards.", { projectId });
+  redirect(`/workspace/${conversationId}`);
+}
+
+export async function buildProjectAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const id = z.uuid().safeParse(form.get("id"));
+  if (!id.success) return { problem: "This project does not exist." };
+  try {
+    return await build(user.id, id.data);
+  } catch (error) {
+    if (error instanceof RunError) return { problem: error.message };
+    throw error;
+  }
 }

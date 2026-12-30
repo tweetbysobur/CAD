@@ -101,6 +101,12 @@ describe("building", () => {
     await (await startRun(ada.id, "start", { projectId: project.id }, script({ toolCalls: [call("start_app", { command: "npx next start -p 8080" })] }, { text: "Up." }).model)).finished;
     expect((await getProject(ada.id, project.id))!.app_url).toBe(`https://${spriteFor(ada.id)}.example`);
   });
+  it("does not start the same project twice at once", async () => {
+    const project = await createProject(ada.id, "Once", "Only once");
+    const first = await startRun(ada.id, "build", { projectId: project.id }, script({ text: "ok" }).model);
+    await expect(startRun(ada.id, "build", { projectId: project.id }, script({ text: "ok" }).model)).rejects.toThrow("already working");
+    await first.finished;
+  });
   it("carries on after a dropped connection, without the half sentence", async () => {
     const r = await startRun(ada.id, "hello", {}, script(new ModelError("dropped", true), { text: "Hello." }).model);
     await r.finished;

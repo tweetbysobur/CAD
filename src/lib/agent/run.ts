@@ -32,6 +32,9 @@ export async function startRun(userId: string, instruction: string, target: { co
       if (target.projectId && !(await tx.query("SELECT 1 FROM projects WHERE id = $1 AND user_id = $2", [target.projectId, userId])).rows.length) {
         throw new RunError("This project does not exist.");
       }
+      if (target.projectId && (await tx.query("SELECT 1 FROM runs r JOIN conversations c ON c.id = r.conversation_id WHERE c.project_id = $1 AND r.status IN ('queued','running')", [target.projectId])).rows.length) {
+        throw new RunError("CAD is already working on this project.");
+      }
       const title = instruction.replace(/\s+/g, " ").slice(0, 80);
       conversationId = (await tx.query<{ id: string }>("INSERT INTO conversations (user_id, project_id, title) VALUES ($1, $2, $3) RETURNING id", [userId, target.projectId ?? null, title])).rows[0]!.id;
     }
@@ -143,7 +146,7 @@ const WEIGHT: Record<Rule["kind"], string> = {
 };
 
 const BUILD = `When they ask you to build something, do all of it in this run:
-1. create_project, then add_steps: short, usually 6 to 9.
+1. create_project, unless one is open, then add_steps: short, usually 6 to 9.
 2. Write docs/PRD.md and docs/DESIGN.md first, both short. They follow the rules and say what the first version has and leaves out.
 3. Write the code. Build a small first version that truly works, around 15 to 30 files. Every control must do something. Real empty states, no invented data.
 4. Install, type check, test and build with run_command. Write a few tests for the logic that matters. When something fails, read the output, fix the cause and run it again.
