@@ -39,6 +39,9 @@ export async function publicRepos(username: string): Promise<Repo[]> {
   return (await list(`/users/${username}/repos?type=owner&sort=pushed&per_page=100`)).filter((r) => !r.private);
 }
 
+/** False unless GitHub says so plainly. */
+export const isPublic = async (repo: string) => z.object({ private: z.boolean() }).parse(await (await get(`/repos/${repo}`)).json()).private === false;
+
 /** Files other people wrote, or a machine made, say nothing about the person. */
 const NOT_THEIRS = /(^|\/)(node_modules|vendor|third_party|\.claude|\.cursor|\.agents|dist|build|out|\.next|coverage|fixtures?|__generated__|generated|lib\/(openzeppelin|forge-std)[^/]*)\//;
 

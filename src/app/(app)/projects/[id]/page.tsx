@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { BuildButton } from "@/components/forms";
+import { BuildButton, ShareForm } from "@/components/forms";
 import { RunStatus } from "@/components/run-status";
 import { listCommands, listFiles, listPictures } from "@/lib/building";
 import { one, query } from "@/lib/db";
 import { getProject, listTasks } from "@/lib/projects";
 import { requireUser } from "@/lib/session";
+import { shareKey } from "@/lib/sharing";
 
 export const metadata = { title: "Project" };
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
@@ -14,11 +15,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const project = z.uuid().safeParse(id).success ? await getProject(user.id, id) : undefined;
   if (!project) notFound();
-  const [tasks, files, commands, pictures, working, talks] = await Promise.all([
+  const [tasks, files, commands, pictures, shared, working, talks] = await Promise.all([
     listTasks(user.id, id),
     listFiles(user.id, id),
     listCommands(user.id, id),
     listPictures(user.id, id),
+    shareKey(user.id, id),
     one<{ conversation_id: string }>("SELECT r.conversation_id FROM runs r JOIN conversations c ON c.id = r.conversation_id WHERE r.user_id = $1 AND c.project_id = $2 AND r.status = 'running' LIMIT 1", [user.id, id]),
     query<{ id: string; title: string }>("SELECT id, title FROM conversations WHERE user_id = $1 AND project_id = $2 ORDER BY updated_at DESC", [user.id, id]),
   ]);
@@ -93,6 +95,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </ul>
         </section>
       )}
+      {files.length > 0 && !working && <section className="space-y-3"><h2>Show it to others</h2><ShareForm id={id} link={shared && `/example/${shared}`} /></section>}
       {talks.length > 0 && (
         <section className="space-y-3">
           <h2>Conversations</h2>

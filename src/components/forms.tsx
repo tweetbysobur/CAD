@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { addRuleAction, buildProjectAction, correctRuleAction, createProjectAction, keepRuleAction, learnAction, registerAction, removeRuleAction, signInAction, type FormState } from "@/app/actions";
+import { addRuleAction, buildProjectAction, correctRuleAction, createProjectAction, keepRuleAction, learnAction, registerAction, removeRuleAction, signInAction, type FormState, shareAction } from "@/app/actions";
 
 function Problem({ state }: { state: FormState }) {
   return <p role="alert" className="text-bad empty:hidden">{state.problem}</p>;
@@ -155,6 +155,22 @@ export function BuildButton({ id }: { id: string }) {
     <form action={action}>
       <input type="hidden" name="id" value={id} />
       <button className="btn" disabled={busy}>{busy ? "Starting" : "Build it"}</button>
+      <Problem state={state} />
+    </form>
+  );
+}
+
+export function ShareForm({ id, link }: { id: string; link?: string }) {
+  const [state, action, busy] = useActionState(shareAction, {});
+  return (
+    <form action={action} className="card space-y-3 p-5">
+      <input type="hidden" name="id" value={id} />
+      {link
+        ? <p>Anyone with this link can read this project: <a href={link} className="text-mat-text underline wrap-anywhere">{link}</a></p>
+        : <p className="max-w-prose">Make a read only page of this project: the idea, pictures, files, command results, and the rules behind each choice. Private repositories are never named on it.</p>}
+      <div className="flex flex-wrap gap-2">
+        <button className={link ? "btn btn-quiet" : "btn"} name="then" value={link ? "stop" : "share"} disabled={busy}>{busy ? "Working" : link ? "Stop sharing" : "Share this project"}</button>
+      </div>
       <Problem state={state} />
     </form>
   );

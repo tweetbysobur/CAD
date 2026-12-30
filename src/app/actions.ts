@@ -9,6 +9,7 @@ import { createProject } from "@/lib/projects";
 import { GitHubError } from "@/lib/learn/github";
 import { startLearning } from "@/lib/learn/learn";
 import { category, correctRule, keepRule, removeRule, statement, stateRule } from "@/lib/rules";
+import { share, unshare } from "@/lib/sharing";
 import { requireUser, startSession, stopSession } from "@/lib/session";
 
 export type FormState = { problem?: string; values?: Record<string, string> };
@@ -106,4 +107,14 @@ export async function buildProjectAction(_: FormState, form: FormData): Promise<
     if (error instanceof RunError) return { problem: error.message };
     throw error;
   }
+}
+
+export async function shareAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const id = z.uuid().safeParse(form.get("id"));
+  if (!id.success) return { problem: "This project does not exist." };
+  if (form.get("then") === "stop") await unshare(user.id, id.data);
+  else if (!(await share(user.id, id.data))) return { problem: "There is nothing to show yet. Build the project first." };
+  revalidatePath(`/projects/${id.data}`);
+  return {};
 }
