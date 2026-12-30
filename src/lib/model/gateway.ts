@@ -4,12 +4,15 @@ import { z } from "zod";
 /** The kind of work a call is for. Each provider says which of its models does each job. */
 export type Job = "chat" | "plan" | "code";
 
+/** A model name, and how long a thinking model may think, if it takes that setting. */
+const choice = z.union([z.string(), z.object({ model: z.string(), effort: z.string() })]).transform((c) => (typeof c === "string" ? { model: c, effort: undefined } : c));
+
 const providers = z.array(z.object({
   id: z.string().min(1),
   baseUrl: z.url(),
   /** Name of the variable that holds the key. Leave it out behind a Sprites connector, which adds the key itself. */
   apiKeyEnv: z.string().optional(),
-  models: z.object({ chat: z.string(), plan: z.string(), code: z.string() }),
+  models: z.object({ chat: choice, plan: choice, code: choice }),
 })).min(1);
 export type Provider = z.infer<typeof providers>[number];
 
@@ -73,7 +76,7 @@ type Chunk = {
 };
 
 async function call(provider: Provider, request: Request): Promise<Reply> {
-  const model = provider.models[request.job];
+  const { model, effort } = provider.models[request.job];
   const key = provider.apiKeyEnv ? process.env[provider.apiKeyEnv] : undefined;
   if (provider.apiKeyEnv && !key) throw new ModelError(`${provider.id} has no key. Set ${provider.apiKeyEnv}.`, false);
 
@@ -88,7 +91,7 @@ async function call(provider: Provider, request: Request): Promise<Reply> {
       signal,
       headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
       body: JSON.stringify({
-        model, stream: true, stream_options: { include_usage: true }, messages: request.messages.map(wire),
+        model, ...(effort ? { reasoning_effort: effort } : {}), stream: true, stream_options: { include_usage: true }, messages: request.messages.map(wire),
         ...(request.tools?.length ? { tools: request.tools.map((t) => ({ type: "function", function: t })) } : {}),
       }),
     });

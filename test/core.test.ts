@@ -158,7 +158,7 @@ describe("the model gateway", () => {
     let hits = 0;
     const s = createServer((_, res) => { const [code, body] = answers[Math.min(hits++, answers.length - 1)]!; res.writeHead(code); for (const b of Buffer.from(body)) res.write(Buffer.from([b])); res.end(); });
     await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
-    const provider: Provider = { id: "p", baseUrl: `http://127.0.0.1:${(s.address() as AddressInfo).port}`, models: { chat: "c", plan: "p", code: "k" } };
+    const provider: Provider = { id: "p", baseUrl: `http://127.0.0.1:${(s.address() as AddressInfo).port}`, models: { chat: { model: "c", effort: undefined }, plan: { model: "p", effort: "high" }, code: { model: "k", effort: undefined } } };
     return { provider, hits: () => hits };
   }
   const ask = (list: Provider[], onText?: (t: string) => void) => complete({ job: "plan", messages: [{ role: "user", content: "hi" }], onText }, list, async () => {});

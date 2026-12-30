@@ -86,7 +86,7 @@ async function work(userId: string, instruction: string, run: Run, signal: Abort
       const timer = setInterval(flush, 120);
       let reply: Reply;
       try {
-        reply = await model({ job: context.projectId ? "plan" : "chat", messages, tools: offered(context), signal, onText: (t) => { pending += t; } });
+        reply = await model({ job: context.projectId ? "code" : "chat", messages, tools: offered(context), signal, onText: (t) => { pending += t; } });
       } catch (error) {
         // One dropped connection should not end an hour of work.
         if (signal.aborted || !(error instanceof ModelError && error.retry) || ++retries > 3) throw error;
@@ -99,7 +99,7 @@ async function work(userId: string, instruction: string, run: Run, signal: Abort
         flush();
         await writing;
       }
-      await query("INSERT INTO usage_records (user_id, run_id, provider, model, job, input_tokens, output_tokens) VALUES ($1, $2, $3, $4, $5, $6, $7)", [userId, run.id, reply.provider, reply.model, context.projectId ? "plan" : "chat", reply.usage.input, reply.usage.output]);
+      await query("INSERT INTO usage_records (user_id, run_id, provider, model, job, input_tokens, output_tokens) VALUES ($1, $2, $3, $4, $5, $6, $7)", [userId, run.id, reply.provider, reply.model, context.projectId ? "code" : "chat", reply.usage.input, reply.usage.output]);
       if (reply.cutOff) throw new RunError("The model ran out of room for its answer.");
       if (!reply.text && !reply.toolCalls.length) throw new RunError("The model gave an empty answer.");
       await say("assistant", reply.text, reply.toolCalls.length ? reply.toolCalls : null, null);
