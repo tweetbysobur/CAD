@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { z } from "zod";
+import { BROWSER_CHECK } from "./browser-check";
 
 /**
  * A person's workspace: a Sprite of their own where CAD builds. It holds no key, it can reach
@@ -13,6 +15,8 @@ const HOME = "/home/sprite/projects";
 /** The connection to the API closes after five silent minutes, so a command gets less. */
 export const MAX_SECONDS = 280;
 const OUTPUT = 6000;
+const TOOLS = "/home/sprite/tools/browser";
+const BROWSER = "@sparticuz/chromium@158.0.1 playwright-core@1.66.1";
 
 export const workspaceReady = () => Boolean(process.env.SPRITES_TOKEN);
 /** The token may only touch names that start with `build-`. */
@@ -73,6 +77,17 @@ export async function writeFile(userId: string, projectId: string, file: string,
   await expectOk(await api("PUT", `/sprites/${name}/fs/write?${query}`, content, signal), "save a file");
 }
 
+/** Everything a command printed, uncut. */
+async function printed(response: Response): Promise<string> {
+  let text = "";
+  for (const line of (await response.text()).split("\n")) {
+    if (!line.trim()) continue;
+    const event = JSON.parse(line) as { type: string; data?: string };
+    if (event.type === "stdout") text += event.data ?? "";
+  }
+  return text;
+}
+
 /** Reads files exactly as they are now. Missing files, and files over 400 KB, are left out. */
 export async function readWorkspaceFiles(userId: string, projectId: string, files: string[], signal?: AbortSignal): Promise<Map<string, string>> {
   const name = await openWorkspace(userId);
@@ -80,12 +95,7 @@ export async function readWorkspaceFiles(userId: string, projectId: string, file
   const response = await expectOk(await api("POST", `/sprites/${name}/exec`, {
     argv: ["/bin/bash", "-lc", `mkdir -p "$1" && cd "$1" && node -e "$2" "$3"`, "cad", folder(projectId), script, JSON.stringify(files.map(inside))], timeout_ms: 30_000,
   }, signal), "read files");
-  let text = "";
-  for (const line of (await response.text()).split("\n")) {
-    if (!line.trim()) continue;
-    const event = JSON.parse(line) as { type: string; data?: string };
-    if (event.type === "stdout") text += event.data ?? "";
-  }
+  const text = await printed(response);
   return new Map(Object.entries(JSON.parse(text || "{}") as Record<string, string>));
 }
 export const readWorkspaceFile = async (userId: string, projectId: string, file: string, signal?: AbortSignal) =>
@@ -116,6 +126,28 @@ export async function run(userId: string, projectId: string, command: string, se
   // The end of the output says what happened, and the start says what ran.
   const short = text.length > OUTPUT ? `${text.slice(0, 1000)}\n[${text.length - OUTPUT} characters left out]\n${text.slice(1000 - OUTPUT)}` : text;
   return { exitCode, output: [short, problem].filter(Boolean).join("\n"), durationMs: Date.now() - started };
+}
+
+export type Step = { do: "open" | "click" | "fill" | "see" | "not see" | "reload"; target?: string; value?: string };
+/** The workspace is not trusted, so only real pictures of a sane size are taken from it. */
+const picture = z.string().max(1_500_000).regex(/^\/9j\/[A-Za-z0-9+/]+={0,2}$/);
+const inspection = z.object({ problems: z.array(z.string()), done: z.array(z.string()), notes: z.array(z.string()), styled: z.boolean(), shots: z.object({ phone: picture, wide: picture }).partial() });
+
+/** Opens the running app in a real browser. The browser comes from npm, so the network stays closed. */
+export async function inspect(userId: string, projectId: string, path: string, steps: Step[], signal?: AbortSignal): Promise<z.infer<typeof inspection>> {
+  const name = await openWorkspace(userId);
+  const response = await expectOk(await api("POST", `/sprites/${name}/exec`, {
+    argv: ["/bin/bash", "-lc", `mkdir -p "$1" && cd "$1" && { [ -d node_modules/playwright-core ] || npm install --no-audit --no-fund ${BROWSER} >&2; } && printf %s "$2" > check.mjs && node check.mjs "$3"`,
+      "cad", TOOLS, BROWSER_CHECK, JSON.stringify({ path, steps })],
+    timeout_ms: 150_000,
+  }, signal), "open a browser");
+  const text = await printed(response);
+  try {
+    return inspection.parse(JSON.parse(text));
+  } catch {
+    console.error("browser check gave no result", text.slice(0, 300));
+    throw new WorkspaceError("The browser check gave no result.");
+  }
 }
 
 /** A running server breaks when a build replaces its files, so it starts again after one. */

@@ -1,0 +1,107 @@
+/**
+ * Runs in the workspace, next to a real browser. Opens the running app on a phone and on a wide screen,
+ * measures what a person would notice, uses the app when given steps, and takes pictures.
+ * The model cannot see pictures, so everything it needs is in words and numbers.
+ * Kept as text because it is sent to the workspace. No backticks or dollar-brace inside.
+ */
+export const BROWSER_CHECK = String.raw`
+import chromium from "@sparticuz/chromium";
+import { chromium as playwright } from "playwright-core";
+
+const { path, steps } = JSON.parse(process.argv[2]);
+const base = "http://localhost:8080";
+const browser = await playwright.launch({ executablePath: await chromium.executablePath(), args: chromium.args, headless: true });
+const problems = [], notes = [], shots = {}, done = [];
+const add = (text) => { if (!problems.includes(text) && problems.length < 25) problems.push(text); };
+
+function measure(phone) {
+  const out = [], name = (e) => {
+    const text = (e.getAttribute("aria-label") || e.innerText || e.getAttribute("placeholder") || "").trim().replace(/\s+/g, " ").slice(0, 40);
+    return e.tagName.toLowerCase() + (text ? ' "' + text + '"' : e.className && typeof e.className === "string" ? "." + e.className.split(" ")[0] : "");
+  };
+  const say = (list, text) => { if (list.length) out.push(text + ": " + [...new Set(list)].slice(0, 5).join(", ") + (list.length > 5 ? " and " + (list.length - 5) + " more" : "")); };
+  const all = [...document.body.querySelectorAll("*")].filter((e) => !["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"].includes(e.tagName));
+  const shown = all.filter((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && s.clipPath !== "inset(50%)"; });
+  const wide = document.documentElement.scrollWidth - innerWidth;
+  if (wide > 0) say(shown.filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && ![...e.children].some((c) => c.getBoundingClientRect().right > innerWidth + 1)).map(name), "The page is " + wide + "px wider than the screen. Sticking out");
+
+  const pen = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+  const rgba = (c) => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = c; pen.fillRect(0, 0, 1, 1); const d = pen.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  const light = (c) => { const v = c.slice(0, 3).map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+  const behind = (e) => { const layers = []; for (let n = e; n; n = n.parentElement) { const s = getComputedStyle(n); if (s.backgroundImage !== "none") return null; const c = rgba(s.backgroundColor); if (c[3] > 0) layers.push(c); if (c[3] === 1) break; } return layers.reverse().reduce((b, c) => over(c, b), [255, 255, 255, 1]); };
+  const words = shown.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
+  const weak = [], small = [], hidden = [];
+  for (const e of words) {
+    const s = getComputedStyle(e), size = parseFloat(s.fontSize);
+    let see = 1; for (let n = e; n; n = n.parentElement) see *= Number(getComputedStyle(n).opacity);
+    if (see < 0.1) { hidden.push(name(e)); continue; }
+    if (size < 12) small.push(name(e) + " " + size + "px");
+    if (e.disabled || e.closest("[disabled],[aria-disabled=true]")) continue;
+    const back = behind(e); if (!back) continue;
+    const front = rgba(s.color); front[3] *= see;
+    const a = light(over(front, back)), b = light(back), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    if (ratio < (size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700) ? 3 : 4.5)) weak.push(name(e) + " " + ratio.toFixed(1) + ":1");
+  }
+  say(weak, "Text with too little contrast"); say(small, "Text under 12px"); say(hidden, "Text that stays invisible after scrolling");
+  const controls = shown.filter((e) => e.matches("button,a[href],input:not([type=hidden]),select,textarea,[role=button]"));
+  if (phone) say(controls.filter((e) => { const r = e.getBoundingClientRect(); return getComputedStyle(e).display !== "inline" && !["checkbox", "radio"].includes(e.type) && r.height < 40; }).map((e) => name(e) + " " + Math.round(e.getBoundingClientRect().height) + "px"), "Controls under 40px high on a phone");
+  say(controls.filter((e) => e.matches("input,select,textarea") && !e.labels?.length && !e.getAttribute("aria-label") && !e.getAttribute("aria-labelledby")).map(name), "Fields without a label");
+  say(controls.filter((e) => e.matches("button,a") && !(e.innerText || e.getAttribute("aria-label") || e.querySelector("img[alt]:not([alt='']),svg[aria-label],title") || "")).map((e) => e.outerHTML.slice(0, 60)), "Controls without a name");
+  say(controls.filter((e) => e.matches("a") && (e.getAttribute("href") === "#" || (/^#./.test(e.getAttribute("href")) && !document.getElementById(e.getAttribute("href").slice(1))))).map((e) => name(e) + " " + e.getAttribute("href")), "Links that lead nowhere");
+  say([...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.getAttribute("src")), "Pictures that do not load");
+  say([...document.images].filter((i) => !i.hasAttribute("alt")).map((i) => i.getAttribute("src")), "Pictures without alt text");
+  const headings = document.querySelectorAll("h1").length; if (headings !== 1) out.push("The page has " + headings + " h1 headings. It needs one.");
+
+  let css = ""; for (const sheet of document.styleSheets) try { css += [...sheet.cssRules].map((r) => r.cssText).join(" "); } catch {}
+  css = css.replaceAll(String.fromCharCode(92), "");
+  const used = [...new Set(all.flatMap((e) => [...e.classList]))], bare = used.filter((c) => !css.includes("." + c));
+  const styled = css.length > 200 && bare.length <= used.length / 2;
+  if (!styled) out.push("The page has no working styles: " + bare.length + " of " + used.length + " class names have none");
+  const first = getComputedStyle(document.body).fontFamily.split(",")[0].replaceAll('"', "").trim(), faces = [...document.fonts], loaded = [...new Set(faces.filter((f) => f.status === "loaded").map((f) => f.family.replaceAll('"', "")))];
+  if (faces.length && !loaded.includes(first)) out.push('Text uses the font "' + first + '", which is not one of the loaded fonts (' + (loaded.join(", ") || "none loaded") + "). Check the font variables in the CSS.");
+  return { out, styled, note: "page height " + document.documentElement.scrollHeight + "px, font " + first + ", " + controls.length + " controls, title " + JSON.stringify(document.title) };
+}
+
+let styled = true;
+for (const [screen, width, height] of [["phone", 393, 852], ["wide", 1280, 800]]) {
+  const page = await browser.newPage({ viewport: { width, height } });
+  page.setDefaultTimeout(6000);
+  page.on("pageerror", (e) => add("Error in the page: " + String(e).slice(0, 220)));
+  page.on("response", (r) => { if (r.status() >= 400 && !r.url().endsWith("favicon.ico")) add(r.status() + " for " + r.url().replace(base, "")); });
+  page.on("requestfailed", (r) => { if (!/ERR_ABORTED/.test(r.failure()?.errorText ?? "")) add("Could not load " + r.url().slice(0, 120)); });
+  try {
+    await page.goto(base + path, { waitUntil: "load", timeout: 20000 });
+    if (screen === "phone" || !steps.length) await page.waitForTimeout(400);
+    if (screen === "wide") for (const s of steps) {
+      const label = [s.do, s.target, s.value].filter(Boolean).join(" | ");
+      try {
+        const find = async (...options) => { const until = Date.now() + 5000; for (;;) { for (const o of options) for (const e of await o.all()) if (await e.isVisible()) return e; if (Date.now() > until) throw new Error("not found on the page"); await page.waitForTimeout(150); } };
+        if (s.do === "open") await page.goto(base + (s.target.startsWith("/") ? s.target : "/" + s.target));
+        else if (s.do === "reload") await page.reload();
+        else if (s.do === "see") await find(page.getByText(s.target));
+        else if (s.do === "not see") { await page.waitForTimeout(800); if ((await page.innerText("body")).includes(s.target)) throw new Error("it is still on the page"); }
+        else if (s.do === "fill") { const e = await find(page.getByLabel(s.target), page.getByPlaceholder(s.target), page.locator("[name=" + JSON.stringify(s.target) + "]")); if (await e.evaluate((x) => x.tagName === "SELECT")) await e.selectOption(s.value ?? ""); else await e.fill(s.value ?? ""); }
+        else if (s.do === "click") { await (await find(page.getByRole("button", { name: s.target }), page.getByRole("link", { name: s.target }), page.getByLabel(s.target), page.getByText(s.target))).click(); await page.waitForTimeout(700); }
+        done.push("ok: " + label);
+      } catch (e) {
+        done.push("FAILED: " + label + ". " + String(e.message).split("\n")[0].slice(0, 160));
+        add("Using the app failed at: " + label);
+        notes.push("Page text then: " + (await page.innerText("body").catch(() => "")).replace(/\s+/g, " ").slice(0, 700));
+        break;
+      }
+    }
+    // Scrolling down starts whatever appears on scroll, so it can be measured.
+    await page.evaluate(async () => { for (let y = 0; y < Math.min(document.documentElement.scrollHeight, 20000); y += innerHeight / 2) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } await new Promise((r) => setTimeout(r, 500)); scrollTo(0, 0); });
+    const m = await page.evaluate(measure, screen === "phone");
+    styled &&= m.styled; notes.push(screen + ": " + m.note);
+    for (const p of m.out) if (!problems.includes("Phone: " + p)) add((screen === "phone" ? "Phone: " : "Wide: ") + p);
+    await page.waitForTimeout(150);
+    shots[screen] = (await page.screenshot({ type: "jpeg", quality: 72 })).toString("base64");
+  } catch (e) { add("The page did not open: " + String(e.message).split("\n")[0].slice(0, 200)); styled = false; }
+  await page.close();
+}
+await browser.close();
+process.stdout.write(JSON.stringify({ problems, done, notes, styled, shots }));
+process.exit(0);
+`;

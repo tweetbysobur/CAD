@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { BuildButton } from "@/components/forms";
 import { RunStatus } from "@/components/run-status";
-import { listCommands, listFiles } from "@/lib/building";
+import { listCommands, listFiles, listPictures } from "@/lib/building";
 import { one, query } from "@/lib/db";
 import { getProject, listTasks } from "@/lib/projects";
 import { requireUser } from "@/lib/session";
@@ -14,10 +14,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const project = z.uuid().safeParse(id).success ? await getProject(user.id, id) : undefined;
   if (!project) notFound();
-  const [tasks, files, commands, working, talks] = await Promise.all([
+  const [tasks, files, commands, pictures, working, talks] = await Promise.all([
     listTasks(user.id, id),
     listFiles(user.id, id),
     listCommands(user.id, id),
+    listPictures(user.id, id),
     one<{ conversation_id: string }>("SELECT r.conversation_id FROM runs r JOIN conversations c ON c.id = r.conversation_id WHERE r.user_id = $1 AND c.project_id = $2 AND r.status = 'running' LIMIT 1", [user.id, id]),
     query<{ id: string; title: string }>("SELECT id, title FROM conversations WHERE user_id = $1 AND project_id = $2 ORDER BY updated_at DESC", [user.id, id]),
   ]);
@@ -33,6 +34,18 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             : <Link href={`/workspace?project=${id}`} className={`btn ${files.length ? "" : "btn-quiet"}`}>Tell CAD something</Link>}
         </div>
       </header>
+      {pictures.length > 0 && (
+        <section className="space-y-3">
+          <h2>What it looks like</h2>
+          <div className="flex items-start gap-3 sm:gap-5">
+            {pictures.map((p) => (
+              // Sizes match the screens in browser-check.ts, so nothing jumps while they load.
+              <img key={p.screen} src={`/api/pictures/${id}/${p.screen}?at=${p.taken_at.getTime()}`} alt={`${project.name} on a ${p.screen === "phone" ? "phone" : "wide screen"}`}
+                width={p.screen === "phone" ? 393 : 1280} height={p.screen === "phone" ? 852 : 800} style={{ flex: p.screen === "phone" ? "0.461" : "1.6" }} className="h-auto w-0 min-w-0 rounded-lg border border-line" />
+            ))}
+          </div>
+        </section>
+      )}
       <section className="space-y-3">
         <h2>Plan</h2>
         {tasks.length ? (

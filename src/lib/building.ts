@@ -1,6 +1,6 @@
 import { one, query } from "./db";
 import type { Evidence } from "./rules";
-import { readWorkspaceFiles } from "./workspace";
+import { inspect, readWorkspaceFiles, type Step } from "./workspace";
 
 export type Reason = { statement: string; evidence: Evidence[] };
 export type ProjectFile = { path: string; content: string; rules: Reason[]; updated_at: Date };
@@ -17,6 +17,22 @@ export const saveFile = (userId: string, projectId: string, path: string, conten
 
 export const listCommands = (userId: string, projectId: string, limit = 30) =>
   query<Command>("SELECT id, purpose, command, exit_code, output, duration_ms, created_at FROM commands WHERE user_id = $1 AND project_id = $2 ORDER BY id DESC LIMIT $3", [userId, projectId, limit]);
+
+export type Picture = { screen: "phone" | "wide"; taken_at: Date };
+export const listPictures = (userId: string, projectId: string) =>
+  query<Picture>("SELECT screen, taken_at FROM project_pictures WHERE user_id = $1 AND project_id = $2 ORDER BY screen DESC", [userId, projectId]);
+export const getPicture = (userId: string, projectId: string, screen: string) =>
+  one<{ jpeg: string }>("SELECT jpeg FROM project_pictures WHERE user_id = $1 AND project_id = $2 AND screen = $3", [userId, projectId, screen]);
+
+/** Looks at the running app in a real browser and keeps the pictures. */
+export async function look(userId: string, projectId: string, path: string, steps: Step[], signal?: AbortSignal) {
+  const { shots, ...seen } = await inspect(userId, projectId, path, steps, signal);
+  for (const [screen, jpeg] of Object.entries(shots)) {
+    await query(`INSERT INTO project_pictures (user_id, project_id, screen, jpeg) VALUES ($1, $2, $3, $4)
+      ON CONFLICT (project_id, screen) DO UPDATE SET jpeg = EXCLUDED.jpeg, taken_at = now()`, [userId, projectId, screen, jpeg]);
+  }
+  return seen;
+}
 
 /** Commands can change files too. This brings the stored copies up to date with the workspace. */
 export async function syncFiles(userId: string, projectId: string): Promise<void> {

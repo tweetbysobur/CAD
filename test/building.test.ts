@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { startRun } from "@/lib/agent/run";
 import { register, type User } from "@/lib/auth";
-import { getFile, listCommands, listFiles } from "@/lib/building";
+import { getFile, getPicture, listCommands, listFiles, listPictures, look } from "@/lib/building";
 import { ModelError, type Reply, type Request } from "@/lib/model/gateway";
 import { createProject, getProject, listTasks } from "@/lib/projects";
 import { stateRule } from "@/lib/rules";
@@ -142,6 +142,18 @@ describe("building", () => {
     expect(restarts()).toBe(0);
     await (await startRun(ada.id, "start", { conversationId: first.conversationId }, model)).finished;
     expect(restarts()).toBe(2);
+  });
+  it("keeps pictures for their owner only, and takes nothing but pictures from the workspace", async () => {
+    const project = await createProject(ada.id, "Look", "Pictures");
+    const seen = (phone: string) => { execReply = [{ type: "stdout", data: JSON.stringify({ problems: ["Phone: small"], done: [], notes: [], styled: true, shots: { phone } }) }, { type: "exec", exit_status: 0 }]; };
+    seen("/9j/AAAA");
+    expect(await look(ada.id, project.id, "/", [])).toEqual({ problems: ["Phone: small"], done: [], notes: [], styled: true });
+    expect((await listPictures(ada.id, project.id)).map((p) => p.screen)).toEqual(["phone"]);
+    expect((await getPicture(ada.id, project.id, "phone"))!.jpeg).toBe("/9j/AAAA");
+    expect(await getPicture(ben.id, project.id, "phone")).toBeUndefined();
+    seen(Buffer.from("<script>alert(1)</script>").toString("base64"));
+    await expect(look(ada.id, project.id, "/", [])).rejects.toThrow("no result");
+    await expect(look(ben.id, project.id, "/", [])).rejects.toThrow();
   });
   it("does not start the same project twice at once", async () => {
     const project = await createProject(ada.id, "Once", "Only once");

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getFile, listCommands, listFiles, saveFile } from "../building";
+import { getFile, look, listCommands, listFiles, saveFile } from "../building";
 import { one, query } from "../db";
 import type { ToolSpec } from "../model/gateway";
 import { addTasks, createProject, getProject, listProjects, listTasks, setTask } from "../projects";
@@ -154,34 +154,44 @@ export const TOOLS: Record<string, Tool> = {
     show: (o) => ({ detail: `$ ${o.command}\n${o.output}`.trim(), problem: o.exit_code === 0 ? undefined : o.exit_code === null ? "It did not finish" : `Exit code ${o.exit_code}` }),
   }),
   start_app: tool({
-    description: "Start the built app and keep it running. The command must serve on port 8080 and address 0.0.0.0, for example: npx next start -p 8080 -H 0.0.0.0. It then loads a page, checks that its styles really load, and gives you the real reply, or the server log when it fails. Call it again to restart the app. Never start, stop or kill a server with run_command.",
+    description: "Start the built app and keep it running. The command must serve on port 8080 and address 0.0.0.0, for example: npx next start -p 8080 -H 0.0.0.0. It then opens a page in a real browser on a phone and a wide screen, and gives you the reply and what to improve, or the server log when it fails. Call it again to restart the app. Never start, stop or kill a server with run_command.",
     needs: "workspace",
-    timeoutMs: 120_000,
+    timeoutMs: 280_000,
     input: z.object({ command: z.string().min(3).max(1000), check_path: z.string().regex(/^\/[\w\-./?=&%]*$/).default("/") }),
     label: () => "Starting the app",
     run: async (i, c) => {
       const url = await serve(c.userId, c.projectId!, i.command);
       const check = await run(c.userId, c.projectId!, `for n in $(seq 25); do code=$(curl -s -m 10 -o /tmp/page -w '%{http_code}' 'http://localhost:8080${i.check_path}'); [ "$code" != 000 ] && break; sleep 1; done; echo "HTTP $code"; head -c 1500 /tmp/page; [ "$code" -ge 200 ] && [ "$code" -lt 400 ] || { echo; echo "Server log:"; tail -n 25 "$PWD.log"; }; [ "$code" -ge 200 ] && [ "$code" -lt 400 ]`, 90, c.signal);
-      const styles = check.exitCode === 0 ? await run(c.userId, c.projectId!, `node -e '${STYLE_CHECK}' '${i.check_path}'`, 60, c.signal) : undefined;
-      if (check.exitCode === 0) await query("UPDATE projects SET app_url = $3 WHERE id = $1 AND user_id = $2", [c.projectId, c.userId, url]);
-      return { works: check.exitCode === 0, styled: styles?.exitCode === 0, styles: styles?.output, reply: check.output };
+      if (check.exitCode !== 0) return { works: false, reply: check.output };
+      await query("UPDATE projects SET app_url = $3 WHERE id = $1 AND user_id = $2", [c.projectId, c.userId, url]);
+      return { works: true, reply: check.output, ...(await look(c.userId, c.projectId!, i.check_path, [], c.signal).catch((error) => {
+        if (!(error instanceof WorkspaceError)) throw error;
+        return { styled: true, problems: ["The app runs, but it could not be looked at in a browser. Try use_app."] };
+      })) };
     },
-    show: (o) => ({ detail: [o.styles, o.reply].filter(Boolean).join("\n"), problem: !o.works ? "The app did not answer properly" : o.styled ? undefined : "The page has no working styles" }),
+    show: (o) => ({ detail: [seenText(o), o.reply].filter(Boolean).join("\n\n"), problem: !o.works ? "The app did not answer properly" : o.styled ? undefined : "The page has no working styles" }),
+  }),
+  use_app: tool({
+    description: `Use the running app in a real browser like a person would, and measure the page on a phone and on a wide screen. You get what failed, and problems such as errors, overflow, weak contrast and small controls. Give steps to try the main action and check that it is still there after a reload. Remove test data in the last steps. Without steps it only looks at the page.`,
+    needs: "workspace",
+    timeoutMs: 170_000,
+    input: z.object({
+      path: z.string().regex(/^\/[\w\-./?=&%]*$/).default("/"),
+      steps: z.array(z.object({
+        do: z.enum(["open", "click", "fill", "see", "not see", "reload"]),
+        target: z.string().max(200).optional().describe("The visible text or label of the button, link or field. For open, a path"),
+        value: z.string().max(500).optional().describe("Only for fill"),
+      })).max(25).default([]),
+    }),
+    label: (i) => (i.steps.length ? "Using the app in a browser" : "Looking at the page in a browser"),
+    run: (i, c) => {
+      const bad = i.steps.find((s) => s.do !== "reload" && !s.target);
+      if (bad) throw new ToolError(`The step "${bad.do}" needs a target.`);
+      return look(c.userId, c.projectId!, i.path, i.steps, c.signal);
+    },
+    show: (o) => ({ detail: seenText(o), problem: o.done.some((d: string) => d.startsWith("FAILED")) ? "A step did not work" : !o.styled ? "The page has no working styles" : undefined }),
   }),
 };
-
-/** Runs in the workspace: loads the page and its stylesheets, and counts the class names no stylesheet knows. No single quotes. */
-export const STYLE_CHECK = `(async () => {
-  const base = "http://localhost:8080", page = await fetch(base + process.argv[1]), html = await page.text();
-  const links = [...html.matchAll(/<link[^>]*>/g)].map((m) => m[0]).filter((l) => /rel="?stylesheet/.test(l)).map((l) => /href="([^"]+)"/.exec(l)?.[1]).filter(Boolean);
-  let css = [...html.matchAll(/<style[^>]*>([^]*?)<\\/style>/g)].map((m) => m[1]).join(" ");
-  for (const l of links) { const r = await fetch(new URL(l.replaceAll("&amp;", "&"), page.url)).catch(() => null); if (r?.ok) css += await r.text(); }
-  const plain = css.replaceAll(String.fromCharCode(92), "");
-  const used = [...new Set([...html.matchAll(/ class="([^"]*)"/g)].flatMap((m) => m[1].replaceAll("&amp;", "&").replaceAll("&gt;", ">").split(" ")).filter(Boolean))];
-  const missing = used.filter((c) => !plain.includes("." + c));
-  console.log("Styles: " + css.length + " characters of CSS. " + (used.length - missing.length) + " of " + used.length + " class names on the page have styles." + (missing.length ? " Without: " + missing.slice(0, 12).join(", ") : ""));
-  process.exit(css.length < 200 || missing.length > used.length / 2 ? 1 : 0);
-})()`;
 
 /** Files the agent has looked at in this run, so it never replaces one blindly. */
 const looked = new WeakMap<Context, Set<string>>();
@@ -202,6 +212,8 @@ async function attach(c: Context, projectId: string) {
   await query("UPDATE conversations SET project_id = $3 WHERE id = $1 AND user_id = $2", [c.conversationId, c.userId, projectId]);
   c.projectId = projectId;
 }
+const seenText = (o: { problems?: string[]; done?: string[]; notes?: string[] }) =>
+  o.problems && [...(o.done ?? []), o.problems.length ? `To improve:\n${o.problems.map((p) => `- ${p}`).join("\n")}` : "The browser found nothing to improve.", ...(o.notes ?? [])].join("\n");
 const steps = async (c: Context) => (await listTasks(c.userId, c.projectId!)).map((t) => ({ number: t.position, title: t.title, status: t.status, note: t.note }));
 
 const available = (t: Tool, c: Context) => !t.needs || (Boolean(c.projectId) && (t.needs === "project" || workspaceReady()));
