@@ -16,7 +16,9 @@ const HOME = "/home/sprite/projects";
 export const MAX_SECONDS = 280;
 const OUTPUT = 6000;
 const TOOLS = "/home/sprite/tools/browser";
-const BROWSER = "@sparticuz/chromium@158.0.1 playwright-core@1.66.1";
+const BROWSER = "@sparticuz/chromium@158.0.1 playwright-core@1.66.1 dejavu-fonts-ttf@2.37.3";
+// A Sprite has no fonts, and the browser crashes when it needs one the page does not bring.
+const FONTS = `<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><dir>${TOOLS}/node_modules/dejavu-fonts-ttf/ttf</dir><cachedir>/tmp/fontcache</cachedir></fontconfig>`;
 
 export const workspaceReady = () => Boolean(process.env.SPRITES_TOKEN);
 /** The token may only touch names that start with `build-`. */
@@ -33,7 +35,8 @@ async function api(method: string, url: string, body?: unknown, signal?: AbortSi
       headers: { authorization: `Bearer ${process.env.SPRITES_TOKEN}`, "sprites-api-version": "2026-12-01", ...(typeof body === "string" ? {} : { "content-type": "application/json" }) },
       body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
     });
-    if (![429, 502, 503].includes(response.status) || attempt === 4) return response;
+    // 409 means the Sprite is still busy with an earlier change.
+    if (![409, 429, 502, 503].includes(response.status) || attempt === 4) return response;
     await response.body?.cancel();
     await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
   }
@@ -82,14 +85,16 @@ async function printed(response: Response): Promise<string> {
   let text = "";
   for (const line of (await response.text()).split("\n")) {
     if (!line.trim()) continue;
-    const event = JSON.parse(line) as { type: string; data?: string };
+    const event = JSON.parse(line) as { type: string; data?: string; error?: { code: string } };
     if (event.type === "stdout") text += event.data ?? "";
+    if (event.type === "error") console.error("a workspace command did not run", event.error);
   }
   return text;
 }
 
 /** Reads files exactly as they are now. Missing files, and files over 400 KB, are left out. */
 export async function readWorkspaceFiles(userId: string, projectId: string, files: string[], signal?: AbortSignal): Promise<Map<string, string>> {
+  if (files.length > 40) return new Map([...(await readWorkspaceFiles(userId, projectId, files.slice(0, 40), signal)), ...(await readWorkspaceFiles(userId, projectId, files.slice(40), signal))]);
   const name = await openWorkspace(userId);
   const script = `const fs=require("fs"),out={};for(const f of JSON.parse(process.argv[1])){try{if(fs.statSync(f).size<4e5)out[f]=fs.readFileSync(f,"utf8")}catch{}}process.stdout.write(JSON.stringify(out))`;
   const response = await expectOk(await api("POST", `/sprites/${name}/exec`, {
@@ -136,9 +141,11 @@ const inspection = z.object({ problems: z.array(z.string()), done: z.array(z.str
 /** Opens the running app in a real browser. The browser comes from npm, so the network stays closed. */
 export async function inspect(userId: string, projectId: string, path: string, steps: Step[], signal?: AbortSignal): Promise<z.infer<typeof inspection>> {
   const name = await openWorkspace(userId);
+  // Fly.io refuses long command arguments, so the script goes over as a file.
+  await expectOk(await api("PUT", `/sprites/${name}/fs/write?path=${encodeURIComponent(`${TOOLS}/check.mjs`)}&mkdirParents=true`, BROWSER_CHECK, signal), "save the browser check");
   const response = await expectOk(await api("POST", `/sprites/${name}/exec`, {
-    argv: ["/bin/bash", "-lc", `mkdir -p "$1" && cd "$1" && { [ -d node_modules/playwright-core ] || npm install --no-audit --no-fund ${BROWSER} >&2; } && printf %s "$2" > check.mjs && node check.mjs "$3"`,
-      "cad", TOOLS, BROWSER_CHECK, JSON.stringify({ path, steps })],
+    argv: ["/bin/bash", "-lc", `mkdir -p "$1" && cd "$1" && { [ -d node_modules/dejavu-fonts-ttf ] || npm install --no-audit --no-fund ${BROWSER} >&2; } && printf %s "$3" > fonts.conf && FONTCONFIG_FILE="$1/fonts.conf" node check.mjs "$2"`,
+      "cad", TOOLS, JSON.stringify({ path, steps }), FONTS],
     timeout_ms: 150_000,
   }, signal), "open a browser");
   const text = await printed(response);

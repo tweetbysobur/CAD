@@ -165,7 +165,8 @@ Design, after their own design rules, which come first:
 - Vary the layout from section to section. No row of three equal cards with an icon on top, no gradient blobs, no badge above the title, no emoji, no made up numbers, logos, quotes or users.
 - Use space to group: tight inside a group, generous between groups. Give long text a width of about 65 characters. Fill wide screens with a layout made for them, and phones with one that is not just squeezed.
 - Every control has hover, focus and pressed states and is at least 44px high on a phone. Hide a form until it is needed when the same form would repeat. Write button texts that say what happens.
-- Copy is specific to this product. Every link leads somewhere real.
+- Words on the page are for the people who will use the product: what it does for them, in their language. Never mention fonts, colours, layout, these rules, what the page leaves out or how it was built. Rules shape the page, they are not its content. Mark example data once, briefly, where it stands.
+- Every link leads somewhere real, and every form does its job. A sign up form stores the address in the database and says so. If you cannot make a control work, leave it out.
 Write one file with each write_file call. You can send several calls together. Use edit_file for changes. Type check after every few files.
 Keep set_step up to date as you go. Mark a step done only after a check of it passed. Do not hide a failure with || true or by cutting its output before the reason. Between tools write at most one short sentence.
 The workspace has Node 26 and npm, and reaches only the npm registry and Google Fonts. It has no database server: for Postgres use @electric-sql/pglite with files in ./data. Only one process can open that folder, so tests use new PGlite(), which stays in memory. It has no keys. Use current major versions, and let npm pick them: npm install name.

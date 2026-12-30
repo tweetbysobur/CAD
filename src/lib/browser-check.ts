@@ -10,7 +10,7 @@ import { chromium as playwright } from "playwright-core";
 
 const { path, steps } = JSON.parse(process.argv[2]);
 const base = "http://localhost:8080";
-const browser = await playwright.launch({ executablePath: await chromium.executablePath(), args: chromium.args, headless: true });
+const browser = await playwright.launch({ executablePath: await chromium.executablePath(), args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--hide-scrollbars"], headless: true });
 const problems = [], notes = [], shots = {}, done = [];
 const add = (text) => { if (!problems.includes(text) && problems.length < 25) problems.push(text); };
 
@@ -102,6 +102,6 @@ for (const [screen, width, height] of [["phone", 393, 852], ["wide", 1280, 800]]
   await page.close();
 }
 await browser.close();
-process.stdout.write(JSON.stringify({ problems, done, notes, styled, shots }));
-process.exit(0);
+// Leaving earlier would cut the pictures short.
+process.stdout.write(JSON.stringify({ problems, done, notes, styled, shots }), () => process.exit(0));
 `;

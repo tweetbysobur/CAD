@@ -20,7 +20,8 @@
 - `write_file` does not replace a file CAD has not read. A starter keeps its set-up in such files.
 - Each file is stored with the rules that shaped it. After a run with commands, CAD copies the files back as they are now.
 - `run_command` keeps the exit code and the output. A pipe fails when any part of it fails.
-- `start_app` runs the app as a service on port 8080, loads a page, and counts the class names on it that no stylesheet knows. A page without working styles is reported as a problem.
+- `start_app` runs the app as a service on port 8080 and looks at a page the same way.
+- `use_app` drives the running app in a real browser and measures it on a phone and a wide screen. The browser and a font come from npm, so the network stays closed. The model cannot see pictures, so it gets words and numbers. The person gets the pictures.
 - Thinking time is a setting for each model. Without a limit, GLM spent more than a minute thinking before its first action.
 
 ## Sprites facts checked in the Fly.io docs on 30 December 2026

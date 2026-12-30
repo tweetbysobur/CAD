@@ -11,6 +11,7 @@ Postgres 17 dialect, run in the app's own process by PGlite. The files sit on th
 | `conversations`, `messages` | What was said, including tool calls and results |
 | `runs`, `run_events` | Each instruction being carried out, and its log |
 | `project_files` | The text files CAD wrote, and the rules behind each |
+| `project_pictures` | The latest phone and wide screen picture of each app |
 | `commands` | Every command run for a project, with its exit code and output |
 | `usage_records` | Tokens by provider, model and job |
 | `audit_logs` | Sign-ins and rule changes |
