@@ -28,7 +28,7 @@ Builds 1 to 4 had the goal "A task management SaaS for small teams". Builds 5 to
 | 5 | Finished in 2 minutes. The browser check gave no result | The check is sent as a file, and the browser has a font |
 | 6 | Finished in 3 minutes. The check found two flaws and CAD fixed them. Plain design | Bolder design rules, and no talk about design on the page |
 | 7 | Finished in 4 minutes. A mark and colour of its own. The main button looked like plain text | The check finds such buttons, colliding text, and links that lead nowhere |
-| 8 | "Build a task management SaaS", finished in 8 minutes. Sign up, projects, tasks and filters work. A second customer cannot open the first one's project | The check finds fields that touch their labels |
+| 8 | "Build a task management SaaS", finished in 8 minutes. Sign up, projects, tasks and filters work. A second customer cannot open the first one's project | The check finds fields that touch their labels. A clean up script damaged the app's database, so the app now stops while a command may open it |
 
 The apps are first versions. None has teams or billing, and only build 8 has sign in.
 

@@ -168,7 +168,12 @@ export const needsAppPaused = (command: string) =>
 export async function whileAppPaused<T>(userId: string, work: () => Promise<T>): Promise<T> {
   const app = `/sprites/${await openWorkspace(userId)}/services/app`;
   await expectOk(await api("POST", `${app}/stop`, {}), "pause the app");
-  try { return await work(); } finally { await expectOk(await api("POST", `${app}/start`, {}), "start the app again"); }
+  try { return await work(); } finally {
+    await expectOk(await api("POST", `${app}/start`, {}), "start the app again");
+    // Whoever looks next should find it answering. After 20 seconds they see for themselves what is wrong.
+    const wait = "for i in $(seq 40); do (echo > /dev/tcp/127.0.0.1/8080) 2>/dev/null && break; sleep 0.5; done";
+    await api("POST", app.replace(/\/services\/app$/, "/exec"), { argv: ["/bin/bash", "-c", wait], timeout_ms: 30_000 }).then((r) => r.text()).catch(() => {});
+  }
 }
 
 /** Keeps the project's app running on the workspace's web address. One app at a time has that address. */
