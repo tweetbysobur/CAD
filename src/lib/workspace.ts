@@ -71,6 +71,24 @@ export async function writeFile(userId: string, projectId: string, file: string,
   await expectOk(await api("PUT", `/sprites/${name}/fs/write?${query}`, content, signal), "save a file");
 }
 
+/** Reads files exactly as they are now. Missing files, and files over 400 KB, are left out. */
+export async function readWorkspaceFiles(userId: string, projectId: string, files: string[], signal?: AbortSignal): Promise<Map<string, string>> {
+  const name = await openWorkspace(userId);
+  const script = `const fs=require("fs"),out={};for(const f of JSON.parse(process.argv[1])){try{if(fs.statSync(f).size<4e5)out[f]=fs.readFileSync(f,"utf8")}catch{}}process.stdout.write(JSON.stringify(out))`;
+  const response = await expectOk(await api("POST", `/sprites/${name}/exec`, {
+    argv: ["/bin/bash", "-lc", `mkdir -p "$1" && cd "$1" && node -e "$2" "$3"`, "cad", folder(projectId), script, JSON.stringify(files.map(inside))], timeout_ms: 30_000,
+  }, signal), "read files");
+  let text = "";
+  for (const line of (await response.text()).split("\n")) {
+    if (!line.trim()) continue;
+    const event = JSON.parse(line) as { type: string; data?: string };
+    if (event.type === "stdout") text += event.data ?? "";
+  }
+  return new Map(Object.entries(JSON.parse(text || "{}") as Record<string, string>));
+}
+export const readWorkspaceFile = async (userId: string, projectId: string, file: string, signal?: AbortSignal) =>
+  (await readWorkspaceFiles(userId, projectId, [file], signal)).get(inside(file));
+
 export type Result = { exitCode: number | null; output: string; durationMs: number };
 
 /** Runs a shell command in the project folder. A command that fails is a result, not an error. */

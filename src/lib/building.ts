@@ -1,5 +1,6 @@
 import { one, query } from "./db";
 import type { Evidence } from "./rules";
+import { readWorkspaceFiles } from "./workspace";
 
 export type Reason = { statement: string; evidence: Evidence[] };
 export type ProjectFile = { path: string; content: string; rules: Reason[]; updated_at: Date };
@@ -16,3 +17,15 @@ export const saveFile = (userId: string, projectId: string, path: string, conten
 
 export const listCommands = (userId: string, projectId: string, limit = 30) =>
   query<Command>("SELECT id, purpose, command, exit_code, output, duration_ms, created_at FROM commands WHERE user_id = $1 AND project_id = $2 ORDER BY id DESC LIMIT $3", [userId, projectId, limit]);
+
+/** Commands can change files too. This brings the stored copies up to date with the workspace. */
+export async function syncFiles(userId: string, projectId: string): Promise<void> {
+  const files = await query<{ path: string; content: string }>("SELECT path, content FROM project_files WHERE user_id = $1 AND project_id = $2", [userId, projectId]);
+  if (!files.length) return;
+  const now = await readWorkspaceFiles(userId, projectId, files.map((f) => f.path));
+  for (const f of files) {
+    const text = now.get(f.path);
+    if (text === undefined) await query("DELETE FROM project_files WHERE user_id = $1 AND project_id = $2 AND path = $3", [userId, projectId, f.path]);
+    else if (text !== f.content) await query("UPDATE project_files SET content = $4, updated_at = now() WHERE user_id = $1 AND project_id = $2 AND path = $3", [userId, projectId, f.path, text]);
+  }
+}

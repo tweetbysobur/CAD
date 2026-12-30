@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { getFile, listCommands, listFiles, saveFile } from "../building";
+import { listCommands, listFiles, saveFile } from "../building";
 import { one, query } from "../db";
 import type { ToolSpec } from "../model/gateway";
 import { addTasks, createProject, getProject, listProjects, listTasks, setTask } from "../projects";
 import { CATEGORIES, category, findRules, stateRule, statement, type Rule } from "../rules";
-import { inside, MAX_SECONDS, run, serve, WorkspaceError, workspaceReady, writeFile } from "../workspace";
+import { syntaxProblem } from "../syntax";
+import { inside, MAX_SECONDS, readWorkspaceFile, run, serve, WorkspaceError, workspaceReady, writeFile } from "../workspace";
 
 export type Context = { userId: string; runId: string; conversationId: string; projectId: string | null; rules: Rule[]; signal: AbortSignal };
 
@@ -95,31 +96,37 @@ export const TOOLS: Record<string, Tool> = {
       return { ok: true };
     },
   }),
-  write_files: tool({
-    description: "Create or replace whole text files in the project. For each file, name the rules that shaped it by their ids, such as R3. Name only rules that show in that file, at most four. Write at most 6 files at once.",
+  write_file: tool({
+    description: "Create or replace one whole text file in the project. Call it once for each file. A file with a syntax error is refused. In rules, name the ids of the rules that show in this file, such as R3, at most four.",
     needs: "workspace",
-    timeoutMs: 120_000,
-    input: z.object({ files: z.array(z.object({ path: z.string().min(1).max(200), content: z.string().max(200_000), rules: z.array(z.string()).max(6).default([]) })).min(1).max(12) }),
-    label: (i) => `Writing ${i.files.map((f) => f.path).join(", ")}`,
+    timeoutMs: 60_000,
+    input: z.object({ path: z.string().min(1).max(200), content: z.string().max(200_000), rules: z.array(z.string()).max(8).default([]) }),
+    label: (i) => `Writing ${i.path}`,
+    run: async (i, c) => ({ written: await store(c, i.path, i.content, i.rules) }),
+  }),
+  edit_file: tool({
+    description: "Change part of a file: replaces old_text, which must stand in the file exactly once, with new_text. Better than write_file for small changes.",
+    needs: "workspace",
+    timeoutMs: 60_000,
+    input: z.object({ path: z.string().min(1).max(200), old_text: z.string().min(1).max(50_000), new_text: z.string().max(50_000) }),
+    label: (i) => `Changing ${i.path}`,
     run: async (i, c) => {
-      const files = i.files.map((f) => ({ ...f, path: inside(f.path) }));
-      for (const f of files) {
-        await writeFile(c.userId, c.projectId!, f.path, f.content, c.signal);
-        const reasons = [...new Set(f.rules)].flatMap((id) => c.rules[Number(id.replace(/^R/i, "")) - 1] ?? []);
-        await saveFile(c.userId, c.projectId!, f.path, f.content, reasons.map((r) => ({ statement: r.statement, evidence: r.evidence })));
-      }
-      return { written: files.map((f) => f.path) };
+      const text = await readWorkspaceFile(c.userId, c.projectId!, i.path, c.signal);
+      if (text === undefined) throw new ToolError("There is no such file.");
+      const times = text.split(i.old_text).length - 1;
+      if (times !== 1) throw new ToolError(times ? `old_text stands in the file ${times} times. Include more of the lines around it.` : "old_text is not in the file. Read the file and copy the text exactly.");
+      return { changed: await store(c, i.path, text.replace(i.old_text, () => i.new_text), []) };
     },
   }),
   read_file: tool({
-    description: "Read a file you wrote in the project.",
-    needs: "project",
+    description: "Read a file of the project as it is now.",
+    needs: "workspace",
     input: z.object({ path: z.string().min(1).max(200) }),
     label: (i) => `Reading ${i.path}`,
     run: async (i, c) => {
-      const file = await getFile(c.userId, c.projectId!, inside(i.path));
-      if (!file) throw new ToolError(`There is no such file. Files: ${(await listFiles(c.userId, c.projectId!)).map((f) => f.path).join(", ") || "none"}`);
-      return { path: file.path, content: file.content };
+      const content = await readWorkspaceFile(c.userId, c.projectId!, i.path, c.signal);
+      if (content === undefined) throw new ToolError(`There is no such file. Files: ${(await listFiles(c.userId, c.projectId!)).map((f) => f.path).join(", ") || "none"}`);
+      return { path: i.path, content: content.length > 40_000 ? `${content.slice(0, 40_000)} [cut]` : content };
     },
   }),
   run_command: tool({
@@ -150,6 +157,17 @@ export const TOOLS: Record<string, Tool> = {
     show: (o) => ({ detail: o.reply, problem: o.works ? undefined : "The app did not answer properly" }),
   }),
 };
+
+/** Saves a file in the workspace and keeps a copy with the rules behind it. */
+async function store(c: Context, given: string, content: string, ids: string[]): Promise<string> {
+  const path = inside(given);
+  const problem = syntaxProblem(path, content);
+  if (problem) throw new ToolError(`Not saved, because of a syntax error. ${problem}`);
+  await writeFile(c.userId, c.projectId!, path, content, c.signal);
+  const reasons = [...new Set(ids)].flatMap((id) => c.rules[Number(id.replace(/^R/i, "")) - 1] ?? []);
+  await saveFile(c.userId, c.projectId!, path, content, reasons.map((r) => ({ statement: r.statement, evidence: r.evidence })));
+  return path;
+}
 
 async function attach(c: Context, projectId: string) {
   await query("UPDATE conversations SET project_id = $3 WHERE id = $1 AND user_id = $2", [c.conversationId, c.userId, projectId]);

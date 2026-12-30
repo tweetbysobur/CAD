@@ -11,7 +11,7 @@ import { transcript } from "@/lib/transcript";
 import { inside, run, spriteFor } from "@/lib/workspace";
 
 type Call = { method: string; url: string; auth?: string; body: string };
-let server: Server, calls: Call[] = [], execReply: object[], ada: User, ben: User;
+let server: Server, calls: Call[] = [], execReply: object[], disk: Record<string, string> = {}, ada: User, ben: User;
 const call = (name: string, args: unknown) => ({ id: `${name}-${Math.random()}`, name, arguments: JSON.stringify(args) });
 const reply = (r: Partial<Reply>): Reply => ({ text: "", toolCalls: [], provider: "t", model: "t", usage: { input: 1, output: 1 }, cutOff: false, ...r });
 const script = (...steps: (Partial<Reply> | Error)[]) => {
@@ -29,6 +29,7 @@ beforeAll(async () => {
       const name = url.split("/")[2]?.split("?")[0] ?? "";
       if (req.method === "POST" && url === "/sprites") { made.add(JSON.parse(body).name); return res.end("{}"); }
       if (!made.has(name)) { res.statusCode = 404; return res.end("{}"); }
+      if (url.endsWith("/exec") && body.includes("readFileSync")) return res.end(JSON.stringify({ type: "stdout", data: JSON.stringify(disk) }));
       if (url.endsWith("/exec")) return res.end(execReply.map((e) => JSON.stringify(e)).join("\n"));
       res.end(JSON.stringify({ url: `https://${name}.example` }));
     });
@@ -72,10 +73,11 @@ describe("building", () => {
     execReply = [{ type: "stdout", data: "1 failed" }, { type: "exec", exit_status: 1 }];
     const { model, seen } = script(
       { toolCalls: [call("create_project", { name: "Tasks", goal: "A task app" })] },
-      { toolCalls: [call("add_steps", { steps: ["Write the app"] }), call("write_files", { files: [{ path: "src/task-list.tsx", content: "export {}", rules: ["R1", "R99", "junk"] }, { path: "../../escape", content: "x" }] })] },
-      { toolCalls: [call("write_files", { files: [{ path: "src/task-list.tsx", content: "export {}", rules: ["R1", "R99", "junk"] }] }), call("run_command", { command: "npm test", purpose: "Run the tests" }), call("set_step", { number: 1, status: "failed", note: "A test fails" })] },
+      { toolCalls: [call("add_steps", { steps: ["Write the app"] }), call("write_file", { path: "../../escape", content: "x" })] },
+      { toolCalls: [call("write_file", { path: "src/task-list.tsx", content: "export {}", rules: ["R1", "R99", "junk"] }), call("run_command", { command: "npm test", purpose: "Run the tests" }), call("set_step", { number: 1, status: "failed", note: "A test fails" })] },
       { text: "One test fails." },
     );
+    disk = { "src/task-list.tsx": "export {} // patched by a command" };
     const r = await startRun(ada.id, "Build a task app", {}, model);
     await r.finished;
     expect(seen[1]!.messages[0]!.content).toContain("R1 [code] Name React files in kebab-case");
@@ -85,6 +87,7 @@ describe("building", () => {
     expect(tools[4]).toMatchObject({ label: "Run the tests", problem: "Exit code 1", detail: "$ npm test\n1 failed" });
     const { project_id: id } = (await (await import("@/lib/db")).one<{ project_id: string }>("SELECT project_id FROM conversations WHERE id = $1", [r.conversationId]))!;
     expect((await listFiles(ada.id, id)).map((f) => f.path)).toEqual(["src/task-list.tsx"]);
+    expect((await getFile(ada.id, id, "src/task-list.tsx"))!.content).toContain("patched by a command");
     expect((await getFile(ada.id, id, "src/task-list.tsx"))!.rules).toEqual([{ statement: "Name React files in kebab-case", evidence: [{ label: "test" }] }]);
     expect((await listCommands(ada.id, id))[0]).toMatchObject({ command: "npm test", exit_code: 1, output: "1 failed" });
     expect((await listTasks(ada.id, id))[0]).toMatchObject({ status: "failed", note: "A test fails" });
@@ -100,6 +103,24 @@ describe("building", () => {
     execReply = [{ type: "stdout", data: "HTTP 200" }, { type: "exec", exit_status: 0 }];
     await (await startRun(ada.id, "start", { projectId: project.id }, script({ toolCalls: [call("start_app", { command: "npx next start -p 8080" })] }, { text: "Up." }).model)).finished;
     expect((await getProject(ada.id, project.id))!.app_url).toBe(`https://${spriteFor(ada.id)}.example`);
+  });
+  it("refuses broken code, and changes a file only where the text is certain", async () => {
+    const project = await createProject(ada.id, "Edit", "Edits");
+    disk = { "a.ts": "const a = 1;\nconst b = 1;\n" };
+    const { model, seen } = script({ toolCalls: [
+      call("write_file", { path: "b.tsx", content: "export const x = (\n  <p>hi</p>\n);\nconst y = = 2;" }),
+      call("edit_file", { path: "a.ts", old_text: "= 1", new_text: "= 2" }),
+      call("edit_file", { path: "a.ts", old_text: "a = 1", new_text: "a = (" }),
+      call("edit_file", { path: "a.ts", old_text: "a = 1", new_text: "a = 2" }),
+    ] }, { text: "ok" });
+    await (await startRun(ada.id, "edit", { projectId: project.id }, model)).finished;
+    const said = seen[1]!.messages.slice(-4).map((m) => m.content);
+    expect(said[0]).toMatch(/syntax error.*line 4: const y = = 2;/);
+    expect(said[1]).toContain("2 times");
+    expect(said[2]).toContain("syntax error");
+    expect(said[3]).toContain("a.ts");
+    expect((await getFile(ada.id, project.id, "a.ts"))!.content).toBe("const a = 2;\nconst b = 1;\n");
+    expect(await getFile(ada.id, project.id, "b.tsx")).toBeUndefined();
   });
   it("does not start the same project twice at once", async () => {
     const project = await createProject(ada.id, "Once", "Only once");

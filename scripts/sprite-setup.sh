@@ -17,7 +17,7 @@ cat > .env.production.local <<ENV
 CAD_DATA_DIR=$HOME/data/pg
 CAD_ON_SPRITE=1
 CAD_GITHUB_URL=$GITHUB
-CAD_PROVIDERS=[{"id":"zai","baseUrl":"$ZAI","models":{"chat":"glm-5.3-flash","plan":"glm-5.4","code":"glm-5.4"}}]
+CAD_PROVIDERS=[{"id":"zai","baseUrl":"$ZAI","models":{"chat":"glm-5.3-flash","plan":"glm-5.3","code":"glm-5.3"}}]
 ENV
 # The key that creates workspaces, if there is one. Limited to names that start with build-.
 [ -f "$HOME/.cad-secrets" ] && cat "$HOME/.cad-secrets" >> .env.production.local
