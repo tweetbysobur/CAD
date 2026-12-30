@@ -10,12 +10,15 @@
 - Tool input is checked against a schema. Each tool has a time limit.
 - Rules and tool results are marked to the model as information, not instructions.
 
+- The connected GitHub account serves only the first account of this CAD. Everyone else can read public repositories of a username. The server checks names from the browser against that list.
+- The first account is the owner. Create it before the address becomes public.
+- Workspace Sprites must never have a name that starts with `cad`. The connectors admit that prefix, and the GitHub one can write.
+
 ## Known limits
 - Anyone can lock an email for 15 minutes by guessing its password wrong 8 times.
 - No password reset yet.
 - Prompt wording alone does not stop prompt injection. Before CAD reads repositories or runs commands, the limits must be in the tools and the workspace.
 
 ## Rules for the next phases
-- GitHub starts read only.
 - Commands run only in workspace Sprites that hold no keys.
 - Pushing, deploying, deleting and sending need the person's approval each time.

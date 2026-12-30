@@ -12,7 +12,10 @@ flowchart LR
   A --> D
   M --> C[Sprites connector]
   C --> L[Model provider]
-  T -. planned .-> G[GitHub connector]
+  W --> H[Learning]
+  H --> G[GitHub connector, read only]
+  H --> D
+  H --> M
   T -. planned .-> S[Workspace Sprites]
 ```
 
@@ -22,6 +25,8 @@ flowchart LR
 | Tools: schema, permission, label, time limit | `src/lib/agent/tools.ts` |
 | Model gateway: job routing, streaming, retry, fallback, usage | `src/lib/model/gateway.ts` |
 | Rules: what CAD knows, and finding what bears on a request | `src/lib/rules.ts` |
+| Learning: GitHub client, habits, written rules | `src/lib/learn/` |
+| Holding the Sprite awake during work | `src/lib/awake.ts` |
 | Accounts and sessions | `src/lib/auth.ts`, `src/lib/session.ts` |
 | Database and migrations | `src/lib/db.ts`, `migrations/` |
 

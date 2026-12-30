@@ -6,6 +6,7 @@ Postgres 17 dialect, run in the app's own process by PGlite. The files sit on th
 | --- | --- |
 | `users`, `sessions` | Accounts. Passwords are scrypt hashes. Only the hash of a session token is stored |
 | `rules` | What CAD knows: category, kind, statement, confidence, evidence |
+| `learnings`, `dismissed_signals` | Readings of repositories, and learned rules the person removed |
 | `projects`, `tasks` | Projects and their plans |
 | `conversations`, `messages` | What was said, including tool calls and results |
 | `runs`, `run_events` | Each instruction being carried out, and its log |
@@ -17,5 +18,5 @@ Every table a person owns has `user_id` or belongs to a row that has it. Foreign
 ## Entities considered and left out for now
 - UserProfiles, Skills, UserPreferences, Memories, MemorySources: all are `rules` with a category and evidence.
 - ModelProviders, ModelConfigurations: settings, not data.
-- LearningSources, ConnectedAccounts, ProjectDocuments, TaskExecutions, ExecutionLogs: added with the phase that fills them.
+- ConnectedAccounts, ProjectDocuments, TaskExecutions, ExecutionLogs: added with the phase that fills them.
 - TelegramConnections, Permissions: later phases.
