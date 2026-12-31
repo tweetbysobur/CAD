@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Conversation } from "@/components/conversation";
-import { Mascot } from "@/components/mascot";
 import { ProjectList } from "@/components/project-list";
+import { PLOT, Street } from "@/components/street";
 import { one } from "@/lib/db";
 import { listProjects } from "@/lib/projects";
 import { listRules } from "@/lib/rules";
@@ -16,33 +16,33 @@ export default async function Page() {
     listRules(user.id),
     one<{ conversation_id: string; instruction: string }>("SELECT conversation_id, instruction FROM runs WHERE user_id = $1 AND status = 'running' ORDER BY created_at DESC LIMIT 1", [user.id]),
   ]);
-  const learned = rules.length > 0;
+  const learned = rules.length > 0, at = running && projects.find((p) => p.working);
   return (
-    <div className="space-y-14">
-      {running && (
-        <Link href={`/workspace/${running.conversation_id}`} className="card flex items-end gap-4 px-5 pt-3 hover:bg-mat-pale">
-          <Mascot height={64} walking />
-          <span className="min-w-0 flex-1 self-center pb-3"><span className="block font-medium">CAD is working</span><span className="block truncate text-soft">{running.instruction}</span></span>
-          <span className="shrink-0 self-center pb-3 text-mat-text underline">Watch</span>
-        </Link>
-      )}
-      {!learned && (
-        <section className="space-y-4">
-          <h1>First, show CAD how you build</h1>
-          <p className="max-w-prose text-soft">CAD reads projects you have already made and turns your habits into rules. It then follows them in everything it builds for you.</p>
-          <div className="flex flex-wrap gap-2"><Link href="/profile/github" className="btn">Learn from my GitHub</Link><Link href="/profile" className="btn btn-quiet">Write rules myself</Link></div>
-        </section>
-      )}
-      <section className="space-y-4">
-        {learned ? <h1>What do you want to build?</h1> : <h2>Or build something right away</h2>}
-        <Conversation initial={[]} opens />
-        <p className="text-soft">{learned
-          ? <>CAD will plan it, write it, run it and check it in a browser, following <Link href="/profile" className="text-mat-text underline">{rules.length} {rules.length === 1 ? "rule" : "rules"} of yours</Link>.</>
-          : "It will work, but it will not look like something you made."}</p>
+    <div className="space-y-12">
+      <section className="plot flex min-h-[min(600px,72dvh)] flex-col items-center px-4 pt-[clamp(36px,9dvh,84px)] pb-80 sm:px-8 md:pb-72">
+        <div className="absolute inset-0 -z-10 md:hidden"><Street crop="1180 0 840 1400" built={at?.total ? at.done / at.total : 0} walking={Boolean(running)} /></div>
+        <div className="absolute inset-0 -z-10 max-md:hidden"><Street crop="1180 0 840 1400" built={at?.total ? at.done / at.total : 0} walking={Boolean(running)} /></div>
+        <h1 className="on max-w-[18ch] text-center text-[clamp(32px,4.4vw,48px)] leading-[1.04] tracking-[-0.045em]">{running ? "CAD is working" : learned ? "What do you want to build?" : "First, show CAD how you build"}</h1>
+        {running ? (
+          <div className="on mt-4 flex max-w-xl flex-col items-center gap-5 text-center"><p className="line-clamp-2">{running.instruction}</p><Link href={`/workspace/${running.conversation_id}`} className="btn">Watch it</Link></div>
+        ) : learned ? (
+          <div className="on mt-6 w-full max-w-2xl space-y-3 text-center">
+            <Conversation initial={[]} opens />
+            <p>It follows <Link href="/profile" className="font-medium text-mat-text underline underline-offset-3">{rules.length} {rules.length === 1 ? "rule" : "rules"} of yours</Link> and opens your past projects while it works.</p>
+          </div>
+        ) : (
+          <div className="on mt-4 flex max-w-xl flex-col items-center gap-5 text-center">
+            <p>CAD reads projects you have already made and turns your habits into rules. It follows them in everything it builds for you.</p>
+            <div className="flex flex-wrap justify-center gap-2"><Link href="/profile/github" className="btn">Learn from my GitHub</Link><Link href="/profile" className="btn btn-white">Write rules myself</Link></div>
+          </div>
+        )}
       </section>
+      {!learned && !running && (
+        <section className="max-w-2xl space-y-4"><h2>Or build something right away</h2><Conversation initial={[]} opens /><p className="text-soft">It will work, but it will not look like something you made.</p></section>
+      )}
       {projects.length > 0 && (
-        <section className="space-y-5">
-          <div className="flex items-baseline justify-between gap-4"><h2>Your projects</h2>{projects.length > 4 && <Link href="/projects" className="text-mat-text underline">See all {projects.length}</Link>}</div>
+        <section className="space-y-6">
+          <div className="flex items-baseline justify-between gap-4"><h2 className="text-2xl">Your projects</h2>{projects.length > 4 && <Link href="/projects" className="font-medium text-mat-text underline underline-offset-3">See all {projects.length}</Link>}</div>
           <ProjectList projects={projects.slice(0, 4)} />
         </section>
       )}

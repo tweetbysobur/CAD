@@ -1,20 +1,24 @@
 import Link from "next/link";
 import type { Project } from "@/lib/projects";
 import { RunStatus } from "./run-status";
+import { PLOT, Street } from "./street";
 
 const stage = (p: Project) => p.working ? "running" : p.total && p.done === p.total ? "done" : p.total ? `${p.done} of ${p.total} steps done` : "Not built yet";
 
 export function ProjectList({ projects }: { projects: Project[] }) {
   return (
-    <ul className="grid gap-x-5 gap-y-8 sm:grid-cols-2">
+    <ul className="grid gap-x-6 gap-y-9 sm:grid-cols-2">
       {projects.map((p) => (
         <li key={p.id} className="min-w-0">
           <Link href={`/projects/${p.id}`} className="group block space-y-3">
-            {p.pictured
-              ? <img src={`/api/pictures/${p.id}/wide?at=${new Date(p.pictured).getTime()}`} alt="" width={1280} height={800} className="aspect-video h-auto w-full rounded-[10px] border object-cover object-top border-line group-hover:border-mat-text" />
-              // No picture yet, so the request itself stands in its place.
-              : <span className="flex aspect-video w-full items-center overflow-hidden rounded-[10px] border border-line bg-paper p-5 text-lg leading-snug group-hover:border-mat-text sm:p-6"><span className="line-clamp-4">{p.goal}</span></span>}
-            <span className="flex items-baseline justify-between gap-4"><span className="min-w-0 truncate font-medium">{p.name}</span><RunStatus status={stage(p)} /></span>
+            <span className="plot block aspect-[16/10] rounded-[18px]">
+              {/* A house as far up as the plan is, until there is a real picture. */}
+              {p.pictured
+                ? <img src={`/api/pictures/${p.id}/wide?at=${new Date(p.pictured).getTime()}`} alt="" width={1280} height={800} className="absolute inset-0 size-full object-cover object-top" />
+                : <Street crop={PLOT} built={p.total ? p.done / p.total : 0} align="xMidYMid" />}
+            </span>
+            <span className="flex items-baseline justify-between gap-4"><span className="min-w-0 truncate text-lg font-semibold tracking-[-0.02em] group-hover:text-mat-text">{p.name}</span><RunStatus status={stage(p)} /></span>
+            <span className="-mt-2 line-clamp-2 block text-soft">{p.goal}</span>
           </Link>
         </li>
       ))}

@@ -6,7 +6,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   return (
     <div className="lg:flex">
       <Nav name={user.name} />
-      <main className="mx-auto w-full max-w-4xl min-w-0 px-4 py-8 sm:px-8 lg:py-10">{children}</main>
+      <main className="mx-auto w-full max-w-[1080px] min-w-0 px-4 pt-3 pb-16 sm:px-8 lg:pt-6">{children}</main>
     </div>
   );
 }

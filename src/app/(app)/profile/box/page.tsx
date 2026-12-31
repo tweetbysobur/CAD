@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BoxForm } from "@/components/forms";
-import { Mascot } from "@/components/mascot";
+import { Street } from "@/components/street";
 import { Refresh } from "@/components/refresh";
 import { BoxError, boxFolder, boxReady, type BoxFolder } from "@/lib/learn/box";
 import { isOwner, lastLearning, MAX_DOCUMENTS } from "@/lib/learn/learn";
@@ -20,7 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
       <div className="space-y-6">
         <Refresh />
         <h1>CAD is learning how you work</h1>
-        <div className="card flex items-end gap-5 p-5" role="status"><Mascot height={96} walking /><div className="pb-1"><p className="font-medium">{learning.step || "Starting"}</p><p className="text-soft">You can close this page.</p></div></div>
+        <div className="plot flex min-h-96 items-start p-4 sm:p-6" role="status"><div className="absolute inset-0 -z-10"><Street crop="388 379 1773 933" built={0} walking /></div><div className="on sheet px-5 py-3"><p className="font-medium">{learning.step || "Starting"}</p><p className="text-soft">You can close this page.</p></div></div>
       </div>
     );
   }
@@ -42,7 +42,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
         <p className="max-w-prose text-soft">Choose the briefs and guides that say how you like things done. CAD reads them, never changes them, and keeps only the rules with a link to each document.</p>
       </header>
       {learning && (
-        <section className="card space-y-2 p-5">
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-mat-pale p-4 sm:px-5">
           <p className="font-medium">{learning.status === "done" ? `CAD found ${learning.found} new ${learning.found === 1 ? "rule" : "rules"} in Box.` : "The last reading failed."}</p>
           {learning.notes.map((n, i) => <p key={i} className="text-bad">{n}</p>)}
           <Link href="/profile" className="btn">See your rules</Link>
@@ -54,7 +54,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
           <h2>{folder.name}</h2>
           {folder.parent && <Link href={`/profile/box?folder=${folder.parent}`} className="text-mat-text underline">Back to the folder above</Link>}
           {folder.folders.length > 0 && (
-            <ul className="card divide-y divide-line" aria-label="Folders">
+            <ul className="rows" aria-label="Folders">
               {folder.folders.map((f) => <li key={f.id}><Link href={`/profile/box?folder=${f.id}`} className="flex min-h-12 items-center justify-between gap-4 px-4 py-2 font-medium hover:bg-mat-pale sm:px-5"><span className="min-w-0 truncate">{f.name}</span><span className="shrink-0 text-sm font-normal text-soft">Folder</span></Link></li>)}
             </ul>
           )}

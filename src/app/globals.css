@@ -3,21 +3,19 @@
 @import "@fontsource-variable/geist-mono";
 
 :root {
-  color-scheme: light dark;
-  --paper: light-dark(#ffffff, #14201b);
-  --desk: light-dark(#f6f8f6, #0d1512);
-  --ink: light-dark(#111a16, #eaf1ed);
-  --soft: light-dark(#52605a, #a3b3ab);
-  --line: light-dark(#dde4e0, #26352e);
-  --edge: light-dark(#7a8a82, #6d8076);
-  --mat: light-dark(#0b6b4f, #0f7a5b);
-  --mat-press: light-dark(#085540, #0b6b4f);
-  --mat-text: light-dark(#0b6b4f, #6fd0ad);
-  --mat-pale: light-dark(#e4f1eb, #193329);
-  --bad: light-dark(#a8261b, #ff9d92);
+  color-scheme: light;
+  --paper: #ffffff;
+  --desk: #f3f8f5;
+  --ink: #111a16;
+  --soft: #52605a;
+  --line: #dbe5df;
+  --edge: #75857d;
+  --mat: #0b6b4f;
+  --mat-press: #085540;
+  --mat-text: #0b6b4f;
+  --mat-pale: #e2f1ea;
+  --bad: #a8261b;
 }
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
 
 @theme inline {
   --color-paper: var(--paper);
@@ -36,10 +34,11 @@
 }
 
 @layer base {
-  body { background: var(--desk); color: var(--ink); font-size: 15px; line-height: 1.55; }
-  h1, h2, h3 { font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
-  h1 { font-size: 28px; }
-  h2 { font-size: 18px; }
+  html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+  body { background: var(--paper); color: var(--ink); font-size: 15px; line-height: 1.55; }
+  h1, h2, h3 { font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; text-wrap: balance; }
+  h1 { font-size: 32px; }
+  h2 { font-size: 21px; }
   :focus-visible { outline: 2px solid var(--mat-text); outline-offset: 2px; }
   button, summary { cursor: pointer; }
   ::selection { background: var(--mat); color: #fff; }
@@ -55,9 +54,20 @@
   .btn-text { min-height: 36px; padding: 0 10px; background: transparent; color: var(--mat-text); }
   .btn-text:hover { background: var(--mat-pale); }
   .field { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--edge); background: var(--paper); padding: 9px 12px; font-size: 16px; }
-  .card { border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
-  ul.card, ol.card { overflow: hidden; }
-  ul.card :focus-visible { outline-offset: -2px; }
+  .btn-white { background: #fff; color: var(--mat-text); }
+  .btn-white:hover { background: var(--mat-pale); }
+  /* A piece of the street with something real standing on it. */
+  .plot { position: relative; isolation: isolate; overflow: hidden; border-radius: 24px; background: #dcefe6; }
+  .plot > .on { position: relative; }
+  /* Paper on the street. */
+  .sheet { border-radius: 16px; background: #fff; box-shadow: 0 1px 2px rgb(8 60 44 / 0.12), 0 16px 40px -20px rgb(8 60 44 / 0.45); }
+  /* A list is lines. Its head is solid green, and carries the count. */
+  .rows > li { border-top: 1px solid var(--line); }
+  .rows > li:last-child { border-bottom: 1px solid var(--line); }
+  .rows :focus-visible { outline-offset: -2px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; border-radius: 10px; background: var(--mat); padding: 8px 16px; color: #fff; }
+  .head :is(h2, h3) { font-size: 16px; letter-spacing: -0.01em; }
+  .head + .rows > li:first-child { border-top: 0; }
   .prose > * + * { margin-top: 0.75em; }
   .prose ul { list-style: disc; padding-left: 1.3em; }
   .prose ol { list-style: decimal; padding-left: 1.5em; }
@@ -74,18 +84,18 @@
 .walk .leg-b { animation: step 900ms cubic-bezier(0.77, 0, 0.175, 1) infinite alternate-reverse; }
 @keyframes step { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
 
-/* CAD walks across once and draws the line that joins the three sheets. */
-.trace { container-type: inline-size; }
-.track { position: relative; height: 92px; }
-.drawn { position: absolute; left: 0; right: 12px; bottom: 0; height: 2.5px; border-radius: 2px; background: var(--mat-text); transform-origin: left; animation: draw 1900ms cubic-bezier(0.45, 0, 0.3, 1) both; }
-.walker { position: absolute; left: 0; bottom: 0; transform: translateX(calc(100cqw - 67px)); animation: walk-over 1900ms cubic-bezier(0.45, 0, 0.3, 1) both; }
-.walker .walk .leg-a, .walker .walk .leg-b { animation-duration: 240ms; animation-iteration-count: 8; }
-.hit { background: var(--mat-pale); }
-.hit-text { background: var(--mat-pale); font-weight: 550; box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 1px 2px; }
-.sheet .hit, .sheet .hit-text { animation: found 400ms ease-out var(--at) backwards; }
-@keyframes draw { from { transform: scaleX(0); } }
-@keyframes walk-over { from { transform: translateX(-10px); } }
-@keyframes found { from { background-color: transparent; } }
+/* The street opens once: CAD draws the outline, then the house goes up behind the lines. */
+.opening .drawing path { stroke-dasharray: 1; animation: draw 520ms cubic-bezier(0.45, 0, 0.3, 1) var(--at) backwards; }
+.opening .next { animation: raise 1300ms cubic-bezier(0.77, 0, 0.175, 1) 1750ms backwards; }
+.opening .leg-b { transform-box: view-box; transform-origin: 100px 62px; animation: sketch 260ms ease-in-out 300ms 6 alternate; }
+.next { transition: clip-path 900ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes raise { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+@keyframes sketch { to { transform: rotate(-5deg); } }
+
+/* The tour: a step list on a line, and the real screen on the street. */
+.tour [aria-pressed] { transition: border-color 200ms, color 200ms; }
+.shot { transition: opacity 260ms ease; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

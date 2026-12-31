@@ -30,9 +30,9 @@ export default async function Page() {
       {(Object.keys(CATEGORIES) as Category[]).map((c) => {
         const own = rules.filter((r) => r.category === c);
         return own.length > 0 && (
-          <section key={c} className="space-y-3">
-            <h2>{CATEGORIES[c]}</h2>
-            <ul className="card divide-y divide-line">
+          <section key={c}>
+            <div className="head"><h2>{CATEGORIES[c]}</h2><span className="tabular-nums">{own.length}</span></div>
+            <ul className="rows">
               {own.map((r) => (
                 <RuleRow key={`${r.id}-${r.statement}`} rule={{
                   id: r.id, statement: r.statement, evidence: r.evidence, learned: r.kind === "observed" || r.kind === "inferred",

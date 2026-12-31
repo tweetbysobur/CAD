@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { LearnForm } from "@/components/forms";
-import { Mascot } from "@/components/mascot";
 import { Refresh } from "@/components/refresh";
+import { Street } from "@/components/street";
 import { GitHubError, githubReady, type Repo } from "@/lib/learn/github";
 import { isOwner, lastLearning, MAX_REPOS, reposFor } from "@/lib/learn/learn";
 import { requireUser } from "@/lib/session";
@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ u
       <div className="space-y-6">
         <Refresh />
         <h1>CAD is learning how you work</h1>
-        <div className="card flex items-end gap-5 p-5" role="status"><Mascot height={96} walking /><div className="pb-1"><p className="font-medium">{learning.step || "Starting"}</p><p className="text-soft">You can close this page.</p></div></div>
+        <div className="plot flex min-h-96 items-start p-4 sm:p-6" role="status"><div className="absolute inset-0 -z-10"><Street crop="388 379 1773 933" built={0} walking /></div><div className="on sheet px-5 py-3"><p className="text-lg font-semibold tracking-[-0.02em]">{learning.step || "Starting"}</p><p className="text-soft">You can close this page.</p></div></div>
       </div>
     );
   }
@@ -41,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ u
         <p className="max-w-prose text-soft">CAD reads the repositories you choose and never changes them. It looks for habits that at least two of them share, and for rules you wrote down yourself. It keeps the rules and links to the lines, not your code.</p>
       </header>
       {learning && (
-        <section className="card space-y-2 p-5">
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-mat-pale p-4 sm:px-5">
           <p className="font-medium">{learning.status === "done" ? `CAD found ${learning.found} new ${learning.found === 1 ? "rule" : "rules"} in ${learning.repos.length} ${learning.repos.length === 1 ? "repository" : "repositories"}.` : "The last reading failed."}</p>
           {learning.notes.map((n) => <p key={n} className="text-bad">{n}</p>)}
           <Link href="/profile" className="btn">See your rules</Link>

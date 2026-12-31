@@ -1,20 +1,19 @@
 import Link from "next/link";
 import { Mark } from "./mascot";
-import { Trace } from "./trace";
+import { Street } from "./street";
 
 export function Entrance({ title, lead, children }: { title: string; lead: string; children: React.ReactNode }) {
   return (
-    <main className="grid min-h-dvh bg-paper lg:grid-cols-[1fr_1.1fr]">
-      <section className="flex flex-col px-6 pt-[max(12px,env(safe-area-inset-top))] pb-10 sm:px-10">
-        <Link href="/" className="flex min-h-11 w-fit items-center gap-2.5 text-lg font-semibold"><Mark /> CAD</Link>
-        <div className="mx-auto my-auto w-full max-w-sm space-y-7 py-10">
-          <div className="space-y-2"><h1>{title}</h1><p className="text-soft">{lead}</p></div>
-          {children}
-        </div>
-      </section>
-      <section aria-label="How CAD carries your habits into new code" className="hidden items-center justify-center border-l border-line bg-desk px-10 py-10 lg:flex">
-        <div className="w-full max-w-lg"><Trace stacked /></div>
-      </section>
+    <main className="grid min-h-dvh grid-rows-[auto_1fr] bg-paper p-2.5 pt-[max(10px,env(safe-area-inset-top))] lg:grid-cols-[minmax(0,1.35fr)_minmax(420px,1fr)] lg:grid-rows-1">
+      <div className="plot h-[26dvh] min-h-44 rounded-[28px] lg:h-auto">
+        <div className="absolute inset-0 -z-10 lg:hidden"><Street crop="883 565 1213 747" align="xMidYMax" /></div>
+        <div className="absolute inset-0 -z-10 max-lg:hidden"><Street crop="760 0 1300 1400" align="xMidYMax" /></div>
+        <Link href="/" className="on flex min-h-11 w-fit items-center gap-2.5 px-5 pt-4 text-lg font-semibold tracking-[-0.02em]"><Mark /> CAD</Link>
+      </div>
+      <div className="mx-auto w-full max-w-sm space-y-7 self-center px-3 py-9 pb-[max(36px,env(safe-area-inset-bottom))]">
+        <div className="space-y-2"><h1 className="text-[34px]">{title}</h1><p className="text-soft">{lead}</p></div>
+        {children}
+      </div>
     </main>
   );
 }

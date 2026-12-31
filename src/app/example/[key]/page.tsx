@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Sources } from "@/components/reasons";
+import { Street } from "@/components/street";
 import { RunStatus } from "@/components/run-status";
 import { sharedProject } from "@/lib/sharing";
 
@@ -26,9 +27,9 @@ export default async function Page({ params }: { params: Promise<{ key: string }
   );
   return (
     <>
-      <section className="border-b border-line bg-paper">
-        <div className="mx-auto grid max-w-5xl gap-x-14 gap-y-5 px-4 pt-10 pb-14 sm:px-8 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:items-end">
-          <h1 className="max-w-[16ch] text-[clamp(32px,4.4vw,48px)] leading-[1.08] tracking-[-0.035em]">One sentence in. An app built one person&rsquo;s way.</h1>
+      <section className="bg-paper">
+        <div className="mx-auto grid max-w-5xl gap-x-14 gap-y-5 px-4 pt-10 sm:px-8 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:items-end">
+          <h1 className="max-w-[16ch] text-[clamp(34px,4.8vw,54px)] leading-[1.03] tracking-[-0.045em]"><span className="text-mat-text">One sentence in.</span> An app built one person&rsquo;s way.</h1>
           <p className="max-w-[48ch] text-lg text-soft">CAD read the code this person had already written and learned how they build. Then they typed: <q className="font-medium text-ink">{p.goal}</q></p>
         </div>
       </section>
@@ -36,17 +37,18 @@ export default async function Page({ params }: { params: Promise<{ key: string }
         {p.pictures.length > 0 && (
           <section className="space-y-5">
             <h2 className="text-2xl">{p.name}{minutes ? `, after ${minutes} ${minutes === 1 ? "minute" : "minutes"} of CAD's work` : ""}</h2>
-            <div className="flex items-start gap-3 sm:gap-5">
+            <div className="plot flex items-end gap-3 px-4 pt-6 sm:gap-6 sm:px-10 sm:pt-10">
+              <div className="absolute inset-0 -z-10"><Street crop="388 547 1773 747" built={1} align="xMidYMid" /></div>
               {p.pictures.map((x) => (
                 <img key={x.screen} src={`/example/${key}/picture/${x.screen}?at=${x.taken_at.getTime()}`} alt={`${p.name} on a ${x.screen === "phone" ? "phone" : "wide screen"}`}
-                  width={x.screen === "phone" ? 393 : 1280} height={x.screen === "phone" ? 852 : 800} style={{ flex: x.screen === "phone" ? "0.461" : "1.6" }} className="h-auto w-0 min-w-0 rounded-lg border border-line" />
+                  width={x.screen === "phone" ? 393 : 1280} height={x.screen === "phone" ? 852 : 800} style={{ flex: x.screen === "phone" ? "0.461" : "1.6" }} className="sheet h-auto w-0 min-w-0 rounded-b-none max-sm:rounded-t-[8px]" />
               ))}
             </div>
           </section>
         )}
         <section>
           <h2 className="text-2xl">Where each choice came from</h2>
-          <p className="mt-2 max-w-prose text-soft">Each rule links to the line in an earlier project where CAD found it.</p>
+          <p className="mt-2 max-w-prose text-soft">Each choice links to the file or line in an earlier project where CAD found it.</p>
           <ul className="mt-4 divide-y divide-line border-y border-line">{p.choices.slice(0, FIRST).map(choice)}</ul>
           {p.choices.length > FIRST && (
             <details className="group">
@@ -59,12 +61,12 @@ export default async function Page({ params }: { params: Promise<{ key: string }
           <section className="space-y-4">
             <h2 className="text-2xl">What CAD ran, in order</h2>
             <p className="max-w-prose text-soft">{passed} of {p.commands.length} commands passed. The failed ones are here too. Open one to see its real output.</p>
-            <ul className="card max-h-[28rem] divide-y divide-line overflow-y-auto">
+            <ul className="rows max-h-[28rem] overflow-y-auto">
               {p.commands.map((c) => (
                 <li key={c.id}>
                   <details>
                     <summary className="flex min-h-12 items-center justify-between gap-4 px-4 py-3 hover:bg-mat-pale sm:px-5"><span className="min-w-0">{c.purpose}</span><RunStatus status={c.exit_code === 0 ? "passed" : "failed"} /></summary>
-                    <pre className="max-h-80 overflow-auto border-t border-line p-4 font-mono text-xs whitespace-pre-wrap wrap-anywhere">{`$ ${c.command}\n${c.output}`}</pre>
+                    <pre className="max-h-80 overflow-auto p-4 bg-desk font-mono text-xs whitespace-pre-wrap wrap-anywhere">{`$ ${c.command}\n${c.output}`}</pre>
                   </details>
                 </li>
               ))}
@@ -73,7 +75,7 @@ export default async function Page({ params }: { params: Promise<{ key: string }
         )}
         <section className="space-y-4">
           <h2 className="text-2xl">Files</h2>
-          <ul className="card divide-y divide-line">
+          <ul className="rows">
             {p.files.map((f) => (
               <li key={f.path}><Link href={`/example/${key}/file?path=${encodeURIComponent(f.path)}`} className="flex min-h-12 items-center justify-between gap-4 px-4 py-3 hover:bg-mat-pale sm:px-5"><span className="min-w-0 truncate font-mono text-sm">{f.path}</span><span className="shrink-0 text-sm text-soft">{f.rules.length ? `${f.rules.length} ${f.rules.length === 1 ? "rule" : "rules"}` : ""}</span></Link></li>
             ))}

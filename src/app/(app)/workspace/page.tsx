@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
       {talks.length > 0 && (
         <section className="space-y-3">
           <h2>Earlier conversations</h2>
-          <ul className="card divide-y divide-line">{talks.map((t) => <li key={t.id}><Link href={`/workspace/${t.id}`} className="block truncate p-4 hover:bg-mat-pale sm:px-5">{t.title}</Link></li>)}</ul>
+          <ul className="rows">{talks.map((t) => <li key={t.id}><Link href={`/workspace/${t.id}`} className="block truncate p-4 hover:bg-mat-pale sm:px-5">{t.title}</Link></li>)}</ul>
         </section>
       )}
     </div>

@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Conversation } from "@/components/conversation";
+import { Icon } from "@/components/icons";
+import { Street } from "@/components/street";
 import { one } from "@/lib/db";
-import { getProject } from "@/lib/projects";
+import { getProject, listTasks } from "@/lib/projects";
 import { requireUser } from "@/lib/session";
 import { transcript } from "@/lib/transcript";
 
@@ -14,20 +16,18 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const talk = z.uuid().safeParse(id).success ? await one<{ project_id: string | null }>("SELECT project_id FROM conversations WHERE id = $1 AND user_id = $2", [id, user.id]) : undefined;
   if (!talk) notFound();
   const project = talk.project_id ? await getProject(user.id, talk.project_id) : undefined;
-  const page = project && `/projects/${project.id}`;
+  const tasks = project ? await listTasks(user.id, project.id) : [];
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1>{project?.name ?? "New build"}</h1>
-        {page && <Link href={page} className="btn btn-quiet">See the project</Link>}
+        {project && <Link href={`/projects/${project.id}`} className="btn btn-quiet">See the project</Link>}
       </div>
-      <Conversation key={id} id={id} initial={await transcript(user.id, id)} result={project?.app_url && (
-        <section aria-label="Your app" className="card grid overflow-hidden sm:grid-cols-[1.3fr_1fr]">
-          {project.pictured && <img src={`/api/pictures/${project.id}/wide?at=${project.pictured.getTime()}`} alt={`${project.name} on a wide screen`} width={1280} height={800} className="aspect-video h-full w-full border-line object-cover object-top max-sm:border-b sm:border-r" />}
-          <div className="flex flex-col justify-center gap-4 p-5">
-            <div><p className="text-lg font-semibold">{project.name}</p><p className="text-soft">{project.done} of {project.total} steps done</p></div>
-            <a href={project.app_url} target="_blank" rel="noreferrer" className="btn w-fit">Open the app</a>
-          </div>
+      <Conversation key={id} id={id} initial={await transcript(user.id, id)} plan={tasks.map((t) => ({ title: t.title, status: t.status }))} result={project?.app_url && (
+        <section aria-label="Your app" className="plot px-4 pt-4 sm:px-10 sm:pt-6">
+          <div className="absolute inset-0 -z-10"><Street crop="388 472 1773 840" built={1} align="xMidYMid" /></div>
+          <div className="on flex flex-wrap items-center justify-between gap-3 pb-4 sm:pb-6"><p className="text-xl font-semibold tracking-[-0.03em]">It is ready</p><a href={project.app_url} target="_blank" rel="noreferrer" className="btn">Open the app <Icon name="open" size={18} /></a></div>
+          {project.pictured && <img src={`/api/pictures/${project.id}/wide?at=${project.pictured.getTime()}`} alt={`${project.name} on a wide screen`} width={1280} height={800} className="sheet on aspect-[16/9] h-auto w-full rounded-b-none object-cover object-top" />}
         </section>
       )} />
     </div>

@@ -1,6 +1,5 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { AuthError, credentials, register, registration, signIn } from "@/lib/auth";
@@ -35,11 +34,6 @@ export const signInAction = async (_: FormState, form: FormData) => enter(form, 
 export async function signOutAction() {
   await stopSession();
   redirect("/");
-}
-
-export async function themeAction(form: FormData) {
-  const theme = form.get("theme");
-  if (theme === "light" || theme === "dark") (await cookies()).set("cad_theme", theme, { maxAge: 31_536_000, sameSite: "lax", path: "/" });
 }
 
 export async function addRuleAction(_: FormState, form: FormData): Promise<FormState> {

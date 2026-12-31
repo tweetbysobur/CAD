@@ -47,7 +47,7 @@ export function RegisterForm({ needsCode }: { needsCode: boolean }) {
 export function AddRuleForm({ categories }: { categories: [string, string][] }) {
   const [state, action, busy] = useActionState(addRuleAction, {});
   return (
-    <form action={action} className="card grid gap-4 p-5 sm:grid-cols-[180px_1fr_auto] sm:items-end">
+    <form action={action} className="grid gap-4 rounded-[16px] bg-desk p-4 sm:grid-cols-[180px_1fr_auto] sm:items-end sm:p-5">
       <label className="block space-y-1.5">
         <span className="font-medium">About</span>
         <select name="category" className="field" defaultValue={state.values?.category ?? "code"}>
@@ -70,7 +70,7 @@ export function RuleRow({ rule }: { rule: { id: string; statement: string; stand
   }, {});
   if (editing) {
     return (
-      <li className="p-4 sm:px-5">
+      <li className="py-4">
         <form action={action} className="space-y-3">
           <input type="hidden" name="id" value={rule.id} />
           <Field label="Correct this rule" name="statement" defaultValue={rule.statement} required minLength={3} maxLength={400} autoFocus />
@@ -84,9 +84,9 @@ export function RuleRow({ rule }: { rule: { id: string; statement: string; stand
     );
   }
   return (
-    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 p-4 sm:px-5">
-      <div className="min-w-0 flex-1 basis-64">
-        <p className="wrap-anywhere">{rule.statement}</p>
+    <li className="grid items-start gap-x-6 gap-y-1 px-1 py-4 sm:px-4 md:grid-cols-[1fr_auto]">
+      <div className="min-w-0">
+        <p className="text-base leading-snug font-medium wrap-anywhere">{rule.statement}</p>
         <p className="text-sm text-soft">{rule.standing}. {rule.evidence[0]?.label}{rule.evidence[0]?.url && <>. <Proof {...rule.evidence[0]} /></>}</p>
         {rule.evidence.length > 1 && (
           <details className="mt-1 text-sm">
@@ -95,7 +95,7 @@ export function RuleRow({ rule }: { rule: { id: string; statement: string; stand
           </details>
         )}
       </div>
-      <div className="flex">
+      <div className="-ml-2.5 flex md:ml-0">
         {rule.learned && <form action={keepRuleAction}><input type="hidden" name="id" value={rule.id} /><button className="btn btn-text">Keep</button></form>}
         <button className="btn btn-text" onClick={() => setEditing(true)}>Correct</button>
         <form action={removeRuleAction}><input type="hidden" name="id" value={rule.id} /><button className="btn btn-text">Remove</button></form>
@@ -112,10 +112,10 @@ export function LearnForm({ repos, username, most }: { repos: { name: string; ab
   return (
     <form action={action} className="space-y-4">
       {username && <input type="hidden" name="username" value={username} />}
-      <ul className="card divide-y divide-line">
+      <ul className="rows">
         {repos.map((r) => (
           <li key={r.name}>
-            <label className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2 hover:bg-mat-pale sm:px-5">
+            <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2 hover:bg-mat-pale sm:px-4">
               <input type="checkbox" name="repo" value={r.name} checked={chosen.has(r.name)} className="size-5 accent-mat"
                 onChange={(e) => setChosen((old) => { const next = new Set(old); if (e.target.checked) next.add(r.name); else next.delete(r.name); return next; })} />
               <span className="min-w-0 flex-1 truncate font-medium">{r.name.split("/")[1]}</span>
@@ -156,7 +156,7 @@ export function RunAppButton({ id }: { id: string }) {
 export function ShareForm({ id, link }: { id: string; link?: string }) {
   const [state, action, busy] = useActionState(shareAction, {});
   return (
-    <form action={action} className="card space-y-3 p-5">
+    <form action={action} className="space-y-3">
       <input type="hidden" name="id" value={id} />
       {link
         ? <p>Anyone with this link can read this project: <a href={link} className="text-mat-text underline wrap-anywhere">{link}</a></p>
@@ -174,10 +174,10 @@ export function BoxForm({ files, most }: { files: { id: string; name: string }[]
   const [chosen, setChosen] = useState(() => new Set<string>());
   return (
     <form action={action} className="space-y-4">
-      <ul className="card divide-y divide-line">
+      <ul className="rows">
         {files.map((f) => (
           <li key={f.id}>
-            <label className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2 hover:bg-mat-pale sm:px-5">
+            <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2 hover:bg-mat-pale sm:px-4">
               <input type="checkbox" name="file" value={f.id} checked={chosen.has(f.id)} className="size-5 accent-mat"
                 onChange={(e) => setChosen((old) => { const next = new Set(old); if (e.target.checked) next.add(f.id); else next.delete(f.id); return next; })} />
               <span className="min-w-0 flex-1 truncate font-medium">{f.name}</span>

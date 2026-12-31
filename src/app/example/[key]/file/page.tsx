@@ -15,12 +15,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <h1 className="font-mono text-xl tracking-normal wrap-anywhere">{file.path}</h1>
       </header>
       {file.rules.length > 0 && (
-        <section className="card space-y-3 border-mat-text p-5">
+        <section className="space-y-3 rounded-[16px] bg-mat-pale p-5">
           <h2>Why it is written this way</h2>
           <ul className="space-y-3">{file.rules.map((r) => <li key={r.statement}><p>{r.statement}</p><Sources evidence={r.evidence} /></li>)}</ul>
         </section>
       )}
-      <pre className="card overflow-x-auto p-5 font-mono text-[13px] leading-relaxed" tabIndex={0} aria-label={`Contents of ${file.path}`}>{file.content}</pre>
+      <pre className="overflow-x-auto rounded-[16px] bg-desk p-5 font-mono text-[13px] leading-relaxed" tabIndex={0} aria-label={`Contents of ${file.path}`}>{file.content}</pre>
     </div>
   );
 }

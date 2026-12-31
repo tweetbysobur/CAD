@@ -19,7 +19,7 @@ export function Mark({ size = 32 }: { size?: number }) {
   );
 }
 
-function Shade({ id }: { id: string }) {
+export function Shade({ id }: { id: string }) {
   return (
     <pattern id={id} width="3.6" height="3.6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
       <circle cx="1.8" cy="1.8" r={0.9} fill={INK} />
@@ -27,7 +27,7 @@ function Shade({ id }: { id: string }) {
   );
 }
 
-function Body({ id }: { id: string }) {
+export function Body({ id }: { id: string }) {
   const edge = { stroke: INK, strokeWidth: 2.4, strokeLinejoin: "round" as const };
   return (
     <>
