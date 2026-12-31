@@ -25,6 +25,12 @@ function measure(phone) {
   const wide = document.documentElement.scrollWidth - innerWidth;
   if (wide > 0) say(shown.filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && ![...e.children].some((c) => c.getBoundingClientRect().right > innerWidth + 1)).map(name), "The page is " + wide + "px wider than the screen. Sticking out");
 
+  // A panel that hides its overflow also hides the half of a form that does not fit. The page is not too wide then, and still broken.
+  if (wide <= 0) {
+    const scrolls = (e) => { for (let n = e.parentElement; n; n = n.parentElement) if (["auto", "scroll"].includes(getComputedStyle(n).overflowX)) return true; return false; };
+    say(shown.filter((e) => { const r = e.getBoundingClientRect(); return e.matches("a[href],button,input,select,textarea,label,h1,h2,h3,p,li,td,th") && r.left < innerWidth && r.right > innerWidth + 4 && !e.closest("[aria-hidden=true]") && !scrolls(e); }).map(name), "Cut off at the right edge of the screen");
+  }
+
   const pen = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
   const rgba = (c) => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = c; pen.fillRect(0, 0, 1, 1); const d = pen.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
   const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);

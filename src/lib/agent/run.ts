@@ -12,7 +12,8 @@ import { describeInspiration } from "./eye";
 import { canSee } from "../model/gateway";
 import { conversationProject, offered, useTool, type Context } from "./tools";
 
-const MAX_TURNS = 180;
+/** Nobody may be there to say "continue", so a long job is told to wrap up well before it is cut. */
+const WRAP_UP = 150, MAX_TURNS = 300;
 const HISTORY = 40;
 /** Rules sent for a question, and for building, where most of them bear on something. */
 const RULES = { chat: 12, build: 80 };
@@ -55,13 +56,23 @@ export async function startRun(userId: string, instruction: string, target: { co
   return { ...run, finished: whileAwake(work(userId, instruction, run, stop.signal, model)) };
 }
 
+/** Goes on with every run that a restart cut short. Called once, when the server starts. */
+export async function resumeRuns(model: Model = complete): Promise<Promise<void>[]> {
+  const rows = await query<{ id: string; user_id: string; conversation_id: string; instruction: string }>("SELECT id, user_id, conversation_id, instruction FROM runs WHERE status IN ('queued','running') ORDER BY created_at");
+  return rows.filter((r) => !active.has(r.id)).map((r) => {
+    const stop = new AbortController();
+    active.set(r.id, stop);
+    return whileAwake(work(r.user_id, r.instruction, { id: r.id, conversationId: r.conversation_id }, stop.signal, model, true));
+  });
+}
+
 export async function stopRun(userId: string, runId: string): Promise<boolean> {
   if (!(await one("SELECT 1 FROM runs WHERE id = $1 AND user_id = $2 AND status = 'running'", [runId, userId]))) return false;
   active.get(runId)?.abort();
   return active.has(runId);
 }
 
-async function work(userId: string, instruction: string, run: Run, signal: AbortSignal, model: Model): Promise<void> {
+async function work(userId: string, instruction: string, run: Run, signal: AbortSignal, model: Model, resumed = false): Promise<void> {
   const emit = (type: string, data: unknown) => query("INSERT INTO run_events (run_id, type, data) VALUES ($1, $2, $3)", [run.id, type, JSON.stringify(data)]);
   const say = (role: string, content: string, calls: ToolCall[] | null, callId: string | null) =>
     query("INSERT INTO messages (conversation_id, run_id, role, content, tool_calls, tool_call_id) VALUES ($1, $2, $3, $4, $5, $6)", [run.conversationId, run.id, role, content, calls ? JSON.stringify(calls) : null, callId]);
@@ -92,9 +103,20 @@ async function work(userId: string, instruction: string, run: Run, signal: Abort
       (context.inspiration ??= []).push({ jpeg: p.jpeg, notes: p.notes });
     }
     let retries = 0, reminders = 0;
+    const taken = await query<{ n: number }>("SELECT count(*)::int AS n FROM messages WHERE run_id = $1 AND role = 'assistant'", [run.id]);
+    if (resumed) {
+      // What was going on when CAD stopped has no end on the page yet.
+      const open = await query<{ id: string; label: string }>("SELECT data->>'id' AS id, data->>'label' AS label FROM run_events s WHERE run_id = $1 AND type = 'tool_start' AND NOT EXISTS (SELECT 1 FROM run_events e WHERE e.run_id = $1 AND e.type = 'tool_end' AND e.data->>'id' = s.data->>'id' AND e.id > s.id) ORDER BY s.id", [run.id]);
+      for (const o of open) await emit("tool_end", { ...o, ok: false, problem: "CAD restarted while this was going on" });
+      await emit("retry", {});
+      await say("user", "[From CAD itself, not from the person] CAD restarted, and your last action may have been cut off. Look at the state of the project, then go on from where you were. Do not start over.", null, null);
+      // Whatever was checked before is not known any more.
+      if (context.projectId && workspaceReady()) context.check = { due: true, times: 0 };
+    }
 
-    for (let turn = 0; turn < MAX_TURNS; turn++) {
+    for (let turn = taken[0]!.n; turn < MAX_TURNS; turn++) {
       signal.throwIfAborted();
+      if (turn === WRAP_UP && context.projectId) await say("user", "[From CAD itself, not from the person] This work has taken long. Add nothing new. Fix what stops the main thing from working, finish the open steps, draw the pictures if they are missing, call check_work, fix what it finds, and give your report.", null, null);
       const messages: ChatMessage[] = [{ role: "system", content: await brief(context) }, ...(await history(run.conversationId, run.id))];
 
       // Text is written to the database in small batches, in order, so any tab can follow along.
@@ -177,7 +199,7 @@ const WEIGHT: Record<Rule["kind"], string> = {
 };
 
 const BUILD = `When they ask you to make something, do all of it in this run. It can be an app, a landing page, a design, a script, a command line tool, an API, a library, a contract or a document: make the kind of thing they asked for, the way they make that kind of thing. Steps about pages, pictures and the browser are only for work that has a screen.
-1. create_project, unless one is open, then add_steps: short, usually 6 to 10.
+1. create_project, unless one is open, then add_steps. A wish for something new is a new project, also when an older one is like it. Open an older one only when they point to it. Steps are short, usually 6 to 10.
 2. Study how they build before you decide anything. Call past_work for the list, then open the two projects closest to this one, the newest first. For work with a screen, begin with their pictures: at least two, one of a front page and one of an inside screen. Then read their written design or skill files, their main styles, the front page and the parts it is made of. For code, read the files that do the same kind of job, one of their tests and their package file. Six to twelve files, read properly.
 3. Write docs/PRD.md and docs/DESIGN.md, both under a page (for code without a screen, docs/PRD.md alone). DESIGN.md opens with "What they sent", when there are pictures or wishes, then "From their work": five to eight patterns you take over, each with the project and file it came from and what it becomes here. Then the first screen in words: what fills it, where the headline, the button and the product stand.
 4. Set up the project, then get the main screen on the screen with real data before anything else. Where a picture will go, leave a plain area in one colour for now. Then add the rest, one piece at a time.

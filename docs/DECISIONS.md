@@ -15,3 +15,6 @@
 13. **Pictures are drawn from solid shapes, not by hand.** A text model is good at saying where a box stands and bad at drawing curves. The tool does light, shadow and print.
 14. **The run cannot end before the rules are checked.** A separate call that did not write the code goes through every rule. After four rounds CAD stops and says what is left.
 15. **Work that is judged needs an end.** A strict judge always finds one more thing. One build drew the same street thirteen times and had finished none of its nine steps. Now the app comes first, the judge gives a score and remembers what it asked for, and each picture has a fixed number of tries.
+16. **Work goes on without anyone.** A restart used to end a build and ask the person to send it again. Now the server picks up every open run when it starts, from its last stored step. After three restarts it gives up and says so.
+17. **Code is written with high effort.** With low effort, 5 of 12 test files from GLM-5.4 came back damaged. With high effort none of 12 did. Each damaged file costs a rewrite, so the slower setting is meant to save time.
+18. **Measured faults outweigh opinions.** A build kept its booking form cut off on phones, because the panel hid the overflow. Content that is cut off now fails the check whatever the design score.

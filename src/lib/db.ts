@@ -18,10 +18,11 @@ async function open(): Promise<PGlite> {
       await tx.query("INSERT INTO migrations (name) VALUES ($1)", [name]);
     });
   }
-  // A run cannot survive a restart of this process. Say so instead of showing it as running for ever.
+  // Runs that were going stay open, and resumeRuns picks them up. One that keeps stopping CAD is given up.
   await db.query(
-    "UPDATE runs SET status = 'failed', error = 'CAD restarted during this run. Send the instruction again to continue.', finished_at = now() WHERE status IN ('queued','running')",
+    "UPDATE runs SET status = 'failed', error = 'CAD restarted several times during this work and stopped trying. Tell it to continue, and it goes on from here.', finished_at = now() WHERE status IN ('queued','running') AND resumes >= 3",
   );
+  await db.query("UPDATE runs SET resumes = resumes + 1 WHERE status IN ('queued','running')");
   await db.query(`UPDATE learnings SET status = 'failed', step = '', notes = '["CAD restarted while it was reading. Start again."]', finished_at = now() WHERE status = 'running'`);
   return db;
 }

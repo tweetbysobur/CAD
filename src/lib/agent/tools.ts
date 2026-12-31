@@ -29,6 +29,8 @@ const tool = <S extends z.ZodType>(t: Tool<S>) => t as unknown as Tool;
 
 export class ToolError extends Error {}
 const told = (error: unknown): never => { throw error instanceof LimitError ? new ToolError(error.message) : error; };
+/** Faults a browser can measure. No opinion about the design outweighs them. */
+const BROKEN = /Cut off at the right|wider than the screen|did not open|no working styles|do not load|Error in the page|^[45]\d\d for /;
 const asker = (c: Context): Asker => ({ userId: c.userId, runId: c.runId, signal: c.signal, model: c.model });
 const changed = (c: Context) => { (c.check ??= { due: true, times: 0 }).due = c.check.times < 4; };
 
@@ -201,14 +203,15 @@ export const TOOLS: Record<string, Tool> = {
       const project = (await getProject(c.userId, c.projectId!))!, state = (c.check ??= { due: true, times: 0 });
       const checks = (await listCommands(c.userId, c.projectId!, 8)).map((x) => `${x.purpose}: exit code ${x.exit_code}`).join("\n");
       const quiet = async <T,>(work: Promise<T>) => work.catch((error) => { if (c.signal.aborted) throw error; console.error("a check gave no answer", error); return undefined; });
-      const [rules, page] = await Promise.all([
+      const [rules, seen] = await Promise.all([
         quiet(readProject(c.userId, c.projectId!, c.signal).then((files) => judgeRules(asker(c), c.rules, files, { goal: project.goal, checks }))),
-        project.app_url && canSee() ? quiet(view(c.userId, c.projectId!, i.page, [], c.signal).then((v) => judgePage(asker(c), v.shots, { inspiration: (c.inspiration ?? []).map((p) => p.jpeg), theirs: seenPictures(c) }, { goal: project.goal, rules: c.rules.filter((r) => r.category === "design") }))) : undefined,
+        project.app_url && canSee() ? quiet(view(c.userId, c.projectId!, i.page, [], c.signal).then(async (v) => ({ hard: v.problems.filter((p) => BROKEN.test(p)), opinion: await quiet(judgePage(asker(c), v.shots, { inspiration: (c.inspiration ?? []).map((p) => p.jpeg), theirs: seenPictures(c) }, { goal: project.goal, rules: c.rules.filter((r) => r.category === "design") })) }))) : undefined,
       ]);
+      const page = seen?.opinion, hard = seen?.hard ?? [];
       const broken = rules?.filter((r) => r.holds === "no") ?? [], times = ++state.times, good = !page || page.score >= 8;
-      const must = [...broken.map((r) => `Rule "${r.rule.statement}" is broken${r.where ? ` in ${r.where}` : ""}. ${r.fix}`), ...(good ? [] : page!.must_fix)];
+      const must = [...hard.map((p) => `The page is broken. ${p}`), ...broken.map((r) => `Rule "${r.rule.statement}" is broken${r.where ? ` in ${r.where}` : ""}. ${r.fix}`), ...(good ? [] : page!.must_fix)];
       // Four rounds are enough. What is left then goes into the report, in the open.
-      const passed = !must.length && Boolean(rules || page), last = times >= 4;
+      const passed = !must.length && Boolean(rules || seen), last = times >= 4;
       state.due = !(passed || last);
       if (!good && !last) drawAgain(c.drawings);
       return { passed, design_score: page?.score, kept: rules?.filter((r) => r.holds === "yes").map((r) => ({ rule: r.rule.statement, where: r.where })), must_fix: must, ...(good && page?.must_fix.length ? { could_be_better: page.must_fix } : {}),
