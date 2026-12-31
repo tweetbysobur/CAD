@@ -47,7 +47,7 @@ async function expectOk(response: Response, doing: string): Promise<Response> {
   if (response.ok) return response;
   const reply = await response.text();
   console.error("sprites api", doing, response.status, reply.slice(0, 500));
-  if (reply.includes('"free_plan_limit"')) throw new WorkspaceError("The workspace could not be created, because this Fly.io account has all the Sprites its plan allows. Delete one you do not need or change the plan, then ask again.");
+  if (reply.includes('"free_plan_limit"')) throw new WorkspaceError("CAD has no free workspace right now, so it cannot build this yet. Its Fly.io plan allows no more Sprites. Your rules are saved. Try again later.");
   throw new WorkspaceError(`The workspace could not ${doing}. Fly.io answered with error ${response.status}.`);
 }
 

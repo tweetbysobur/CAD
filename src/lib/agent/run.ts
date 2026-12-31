@@ -3,6 +3,7 @@ import { one, query, transaction } from "../db";
 import { syncFiles } from "../building";
 import { complete, ModelError, type ChatMessage, type Reply, type Request, type ToolCall } from "../model/gateway";
 import { forgetPastWork } from "../learn/past";
+import { allow, LimitError } from "../limits";
 import { getProject } from "../projects";
 import { inspiration, noteInspiration } from "../pictures";
 import { findRules, type Rule } from "../rules";
@@ -26,6 +27,7 @@ const active = ((globalThis as unknown as { cadRuns?: Map<string, AbortControlle
 /** Stores the instruction and starts the work. It does not wait for the work to end. */
 export async function startRun(userId: string, instruction: string, target: { conversationId?: string; projectId?: string; pictures?: string[] }, model: Model = complete): Promise<Run & { finished: Promise<void> }> {
   const run = await transaction(async (tx) => {
+    await allow("runs", userId, tx).catch((error) => { throw error instanceof LimitError ? new RunError(error.message) : error; });
     let conversationId = target.conversationId;
     if (conversationId) {
       const { rows } = await tx.query("UPDATE conversations SET updated_at = now() WHERE id = $1 AND user_id = $2 RETURNING id", [conversationId, userId]);

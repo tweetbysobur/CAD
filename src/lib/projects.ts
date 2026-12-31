@@ -1,4 +1,5 @@
 import { one, query, transaction } from "./db";
+import { allow } from "./limits";
 
 export type Project = { id: string; name: string; goal: string; app_url: string | null; start_command: string | null; created_at: Date; total: number; done: number; pictured: Date | null; working: boolean };
 export type Task = { id: string; position: number; title: string; status: "todo" | "doing" | "done" | "failed"; note: string };
@@ -18,7 +19,10 @@ export const lastConversation = async (userId: string, projectId: string) =>
   (await one<{ id: string }>("SELECT id FROM conversations WHERE user_id = $1 AND project_id = $2 ORDER BY updated_at DESC LIMIT 1", [userId, projectId]))?.id;
 
 export async function createProject(userId: string, name: string, goal: string): Promise<{ id: string; name: string }> {
-  return (await one<{ id: string; name: string }>("INSERT INTO projects (user_id, name, goal) VALUES ($1, $2, $3) RETURNING id, name", [userId, name, goal]))!;
+  return transaction(async (tx) => {
+    await allow("projects", userId, tx);
+    return (await tx.query<{ id: string; name: string }>("INSERT INTO projects (user_id, name, goal) VALUES ($1, $2, $3) RETURNING id, name", [userId, name, goal])).rows[0]!;
+  });
 }
 
 /** Only one app runs at a time in a workspace, so the link moves from the last project to this one. */

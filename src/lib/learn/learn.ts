@@ -1,6 +1,7 @@
 import { audit } from "../auth";
 import { whileAwake } from "../awake";
 import { one, query, transaction } from "../db";
+import { allow, LimitError } from "../limits";
 import type { Reply, Request } from "../model/gateway";
 import { BoxError, boxFileUrl, readBoxFile } from "./box";
 import { GitHubError, ownRepos, publicRepos, readFile, snapshot, type Repo } from "./github";
@@ -32,6 +33,7 @@ export async function startLearning(userId: string, names: string[], username?: 
   const repos = [...new Set(names)].flatMap((n) => allowed.get(n) ?? []);
   if (!repos.length) throw new GitHubError("Choose at least one repository.");
   if (repos.length > MAX_REPOS) throw new GitHubError(`Choose up to ${MAX_REPOS} repositories.`);
+  await allow("learnings", userId).catch((error) => { throw error instanceof LimitError ? new GitHubError(error.message) : error; });
   const learning = await one<{ id: string }>("INSERT INTO learnings (user_id, repos) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING id", [userId, JSON.stringify(repos.map((r) => r.fullName))]);
   if (!learning) throw new GitHubError("CAD is already reading your work. Wait until it is done.");
   await audit(userId, "learning_started", repos.map((r) => r.fullName).join(", "));

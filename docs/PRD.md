@@ -7,7 +7,9 @@ People who build products repeat the same instructions to AI tools: stack, namin
 CAD learns how one person works, keeps it as rules with sources, and uses them to plan and build. "Your workflow. Your way of building."
 
 ## Who it is for
-Developers, designers and founders who build digital products often. Rule categories also cover identity, skills and method, so CAD does not assume everyone writes code.
+People who build one project after another on their own: solo builders, hackathon builders, freelancers, and designers who code. They have a few finished projects on GitHub with a way of working that is theirs.
+
+Not yet: people with no finished project to learn from, and teams that need work inside a large existing codebase.
 
 ## Hack-mas version
 1. A person signs in and CAD is their own agent, with no other AI app needed.

@@ -3,6 +3,7 @@ import { Conversation } from "@/components/conversation";
 import { ProjectList } from "@/components/project-list";
 import { PLOT, Street } from "@/components/street";
 import { one } from "@/lib/db";
+import { buildsLeft } from "@/lib/limits";
 import { listProjects } from "@/lib/projects";
 import { listRules } from "@/lib/rules";
 import { requireUser } from "@/lib/session";
@@ -11,9 +12,10 @@ export const metadata = { title: "Build" };
 
 export default async function Page() {
   const user = await requireUser();
-  const [projects, rules, running] = await Promise.all([
+  const [projects, rules, left, running] = await Promise.all([
     listProjects(user.id),
     listRules(user.id),
+    buildsLeft(user.id),
     one<{ conversation_id: string; instruction: string }>("SELECT conversation_id, instruction FROM runs WHERE user_id = $1 AND status = 'running' ORDER BY created_at DESC LIMIT 1", [user.id]),
   ]);
   const learned = rules.length > 0, at = running && projects.find((p) => p.working);
@@ -28,7 +30,7 @@ export default async function Page() {
         ) : learned ? (
           <div className="on mt-6 w-full max-w-2xl space-y-3 text-center">
             <Conversation initial={[]} opens />
-            <p>It follows your <Link href="/profile" className="font-medium text-mat-text underline underline-offset-3">{rules.length} {rules.length === 1 ? "rule" : "rules"}</Link></p>
+            <p>It follows your <Link href="/profile" className="font-medium text-mat-text underline underline-offset-3">{rules.length} {rules.length === 1 ? "rule" : "rules"}</Link>{left === undefined ? "" : left ? `. ${left} new ${left === 1 ? "project" : "projects"} left today` : ". No new projects left today"}</p>
           </div>
         ) : (
           <div className="on mt-4 flex max-w-xl flex-col items-center gap-5 text-center">

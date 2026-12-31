@@ -2,6 +2,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { one, query } from "./db";
+import { allowAccount, LimitError } from "./limits";
 
 const derive = promisify(scrypt) as (password: string, salt: Buffer, length: number) => Promise<Buffer>;
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -33,12 +34,8 @@ async function matches(password: string, stored: string): Promise<boolean> {
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
-/** Each account can spend model tokens, so a public server needs a code after its first account. */
-export async function signupNeedsCode(): Promise<boolean> {
-  if (process.env.CAD_SIGNUP_CODE) return true;
-  if (process.env.NODE_ENV !== "production") return false;
-  return Boolean(await one("SELECT 1 FROM users LIMIT 1"));
-}
+/** Anyone can join. Setting a code closes this CAD to everyone who does not have it. */
+export const signupNeedsCode = () => Boolean(process.env.CAD_SIGNUP_CODE);
 
 function codeMatches(given: string): boolean {
   const wanted = process.env.CAD_SIGNUP_CODE;
@@ -46,7 +43,8 @@ function codeMatches(given: string): boolean {
 }
 
 export async function register(input: z.infer<typeof registration>): Promise<User> {
-  if ((await signupNeedsCode()) && !codeMatches(input.code)) throw new AuthError("That invite code is not right.");
+  if (signupNeedsCode() && !codeMatches(input.code)) throw new AuthError("That invite code is not right.");
+  await allowAccount().catch((error) => { throw error instanceof LimitError ? new AuthError(error.message) : error; });
   const user = await one<User>(
     "INSERT INTO users (email, name, password_hash, is_owner) VALUES ($1, $2, $3, NOT EXISTS (SELECT 1 FROM users)) ON CONFLICT (email) DO NOTHING RETURNING id, email, name",
     [input.email, input.name, await hashPassword(input.password)],

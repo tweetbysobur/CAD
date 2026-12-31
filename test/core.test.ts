@@ -43,9 +43,9 @@ describe("accounts", () => {
   });
   describe("in production", () => {
     afterEach(() => vi.unstubAllEnvs());
-    it("needs the invite code once an account exists", async () => {
+    it("lets anyone join, and asks for a code only when one is set", async () => {
       vi.stubEnv("NODE_ENV", "production");
-      await expect(person("dan")).rejects.toThrow("invite code");
+      expect((await person("nia")).name).toBe("nia");
       vi.stubEnv("CAD_SIGNUP_CODE", "let-me-in");
       await expect(person("dan")).rejects.toThrow("invite code");
       expect((await register({ name: "dan", email: "dan@example.com", password: "a long password", code: "let-me-in" })).name).toBe("dan");

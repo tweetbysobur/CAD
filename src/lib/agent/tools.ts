@@ -4,10 +4,11 @@ import { one, query } from "../db";
 import { modelFor, pastWork, PastWorkError, seenPictures } from "../learn/past";
 import { canSee, type ToolSpec } from "../model/gateway";
 import { describePage, judgeDrawing, judgePage, judgeRules, type Asker, type Model } from "./eye";
+import { allow, LimitError } from "../limits";
 import { addTasks, appStarted, createProject, getProject, listProjects, listTasks, setTask } from "../projects";
 import { CATEGORIES, category, findRules, stateRule, statement, type Rule } from "../rules";
 import { syntaxProblem } from "../syntax";
-import { drawScene, inside, MAX_SECONDS, readWorkspaceFile, needsAppPaused, run, serve, WorkspaceError, whileAppPaused, workspaceReady, writeFile } from "../workspace";
+import { drawScene, inside, MAX_SECONDS, readWorkspaceFile, needsAppPaused, openWorkspace, run, serve, WorkspaceError, whileAppPaused, workspaceReady, writeFile } from "../workspace";
 
 export type Context = { userId: string; runId: string; conversationId: string; projectId: string | null; rules: Rule[]; signal: AbortSignal; model?: Model; /** Pictures the person sent, and what CAD saw in them. */ inspiration?: { jpeg: string; notes: string }[]; /** Where the check of the work stands. */ check?: { due: boolean; times: number } };
 
@@ -26,6 +27,7 @@ type Tool<S extends z.ZodType = z.ZodType> = {
 const tool = <S extends z.ZodType>(t: Tool<S>) => t as unknown as Tool;
 
 export class ToolError extends Error {}
+const told = (error: unknown): never => { throw error instanceof LimitError ? new ToolError(error.message) : error; };
 const asker = (c: Context): Asker => ({ userId: c.userId, runId: c.runId, signal: c.signal, model: c.model });
 const changed = (c: Context) => { (c.check ??= { due: true, times: 0 }).due = c.check.times < 4; };
 
@@ -70,10 +72,14 @@ export const TOOLS: Record<string, Tool> = {
   create_project: tool({
     description: "Start a new project and open it in this conversation. Use it when the person wants something built.",
     input: z.object({ name: z.string().trim().min(1).max(80), goal: z.string().trim().min(3).max(1000) }),
+    timeoutMs: 120_000,
     label: (i) => `Starting the project ${i.name}`,
     run: async (i, c) => {
       if (c.projectId) throw new ToolError(STAY);
-      const project = await createProject(c.userId, i.name, i.goal);
+      // Asked before any work, so nobody waits for a build that has nowhere to run.
+      await allow("projects", c.userId).catch(told);
+      if (workspaceReady()) await openWorkspace(c.userId).catch(told);
+      const project = await createProject(c.userId, i.name, i.goal).catch(told);
       await attach(c, project.id);
       return { created: project.name };
     },

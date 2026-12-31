@@ -36,7 +36,7 @@ export function RegisterForm({ needsCode }: { needsCode: boolean }) {
       <Field label="Name" name="name" autoComplete="name" required maxLength={80} defaultValue={state.values?.name} />
       <Field label="Email" name="email" type="email" autoComplete="email" required defaultValue={state.values?.email} />
       <Field label="Password" name="password" type="password" autoComplete="new-password" required minLength={10} hint="At least 10 characters" />
-      {needsCode && <Field label="Invite code" name="code" autoComplete="off" required hint="CAD is open by invitation for now" />}
+      {needsCode && <Field label="Invite code" name="code" autoComplete="off" required hint="This CAD is open by invitation" />}
       <Problem state={state} />
       <button className="btn w-full" disabled={busy}>{busy ? "Creating your account" : "Create account"}</button>
       <p className="text-soft">Have an account? <Link href="/sign-in" className="text-mat-text underline">Sign in</Link></p>
