@@ -6,6 +6,53 @@ import { cpus } from "node:os";
 import { fileURLToPath } from "node:url";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
+// Things that are hard to get right from boxes, already in true proportions, in metres. Colours: colour, trim, dark, glass, wood, accent.
+const box = (size, at, colour, more) => ({ shape: "box", size, at, ...(colour && { colour }), ...more }), rod = (r, h, at, colour, more) => ({ shape: "cylinder", r, h, at, ...(colour && { colour }), ...more });
+const READY = {
+  shop(t) {
+    const [w, h, d] = t.size ?? [7, 4.6, 5], f = d / 2, door = w * 0.5 - 1.25, win = w - 3.3, x = -w / 2 + 0.5 + win / 2, wall = t.wall ?? "bricks";
+    return [
+      box([w, h, d], [0, 0, 0], t.colour, wall === "plain" ? {} : { pattern: { type: wall, size: wall === "bricks" ? 0.22 : 0.3, colour: t.line ?? t.dark } }),
+      box([w + 0.16, 0.35, d + 0.16], [0, 0, 0], t.dark), box([w + 0.5, 0.28, d + 0.5], [0, h, 0], t.trim), box([w + 0.24, 0.3, d + 0.24], [0, h + 0.28, 0], t.trim),
+      box([win + 0.3, 2.3, 0.16], [x, 0.7, f], t.trim), box([win, 2, 0.2], [x, 0.85, f + 0.01], t.glass), box([win + 0.5, 0.14, 0.45], [x, 0.6, f + 0.1], t.trim),
+      ...[1, 2].map((n) => box([0.09, 2, 0.26], [x - win / 2 + (win * n) / 3, 0.85, f + 0.02], t.trim)),
+      box([1.5, 2.75, 0.18], [door, 0.1, f], t.trim), box([1.16, 2.5, 0.24], [door, 0.12, f + 0.01], t.accent === t.colour ? t.dark : t.accent), box([0.8, 1.3, 0.28], [door, 1.05, f + 0.02], t.glass), { shape: "ball", r: 0.07, at: [door - 0.44, 1.2, f + 0.22], colour: t.trim },
+      box([1.9, 0.16, 0.8], [door, 0, f + 0.4], t.trim),
+      { shape: "wedge", size: [w - 0.2, 0.75, 1.5], at: [0, 3.05, f + 0.75], colour: t.trim, pattern: { type: "stripes", size: 0.7, colour: t.stripe ?? t.colour } },
+      box([w - 0.2, 0.26, 0.07], [0, 2.8, f + 1.47], t.trim, { pattern: { type: "stripes", size: 0.7, colour: t.stripe ?? t.colour } }),
+      box([w * 0.62, 0.5, 0.12], [0, h - 0.6, f + 0.06], t.trim), box([w * 0.62 - 0.14, 0.36, 0.16], [0, h - 0.53, f + 0.06], t.accent === t.colour ? t.dark : t.accent), ...[-1, 0, 1].map((k) => ({ shape: "ball", r: 0.09, at: [k * w * 0.16, h - 0.44, f + 0.14], colour: t.trim })),
+    ];
+  },
+  house(t) {
+    const [w, h, d] = t.size ?? [5, 6, 5], f = d / 2, floors = Math.max(1, Math.round(h / 2.8)), cols = Math.max(2, Math.round(w / 1.8)), out = [box([w, h, d], [0, 0, 0], t.colour), box([w + 0.3, 0.2, d + 0.3], [0, h, 0], t.trim), { shape: "roof", size: [w + 0.5, w * 0.36, d + 0.5], at: [0, h + 0.2, 0], colour: t.roof ?? t.dark }, box([0.6, 1.5, 0.6], [w * 0.28, h + 0.5, -d * 0.2], t.colour)];
+    for (let y = 0; y < floors; y++) for (let c = 0; c < cols; c++) {
+      const at = [-w / 2 + (w * (c + 0.5)) / cols, 0.9 + y * 2.8, f];
+      if (y === 0 && c === 0) out.push(box([1.15, 2.3, 0.16], [at[0], 0, f], t.trim), box([0.9, 2.1, 0.22], [at[0], 0, f], t.dark));
+      else out.push(box([1.05, 1.45, 0.14], at, t.trim), box([0.84, 1.24, 0.2], [at[0], at[1] + 0.1, f], t.glass, { glow: Boolean(t.lit) }), box([0.06, 1.24, 0.26], [at[0], at[1] + 0.1, f], t.trim), box([1.25, 0.1, 0.35], [at[0], at[1] - 0.08, f + 0.08], t.trim));
+    }
+    return out;
+  },
+  barberchair: (t) => [
+    rod(0.4, 0.07, [0, 0, 0], t.dark), rod(0.3, 0.07, [0, 0.07, 0], t.trim), rod(0.085, 0.42, [0, 0.12, 0], t.trim), rod(0.15, 0.08, [0, 0.46, 0], t.dark),
+    box([0.62, 0.08, 0.6], [0, 0.52, 0.02], t.dark), { shape: "ball", size: [0.68, 0.2, 0.68], at: [0, 0.56, 0.03] }, box([0.6, 0.12, 0.6], [0, 0.6, 0.02]),
+    { at: [0, 0.68, -0.27], tilt: -14, parts: [{ shape: "poly", depth: 0.13, points: [[-0.27, 0], [0.27, 0], [0.31, 0.3], [0.29, 0.62], [0.2, 0.7], [-0.2, 0.7], [-0.29, 0.62], [-0.31, 0.3]] }, ...[0.18, 0.36, 0.54].map((y) => box([0.54, 0.018, 0.145], [0, y, 0], t.dark)), rod(0.02, 0.2, [-0.07, 0.66, 0], t.trim), rod(0.02, 0.2, [0.07, 0.66, 0], t.trim), { shape: "ball", size: [0.36, 0.19, 0.17], at: [0, 0.8, 0.01] }] },
+    ...[-1, 1].flatMap((k) => [{ shape: "tube", r: 0.028, colour: t.trim, points: [[k * 0.35, 0.62, 0.22], [k * 0.38, 0.88, 0.24], [k * 0.38, 0.9, -0.2], [k * 0.34, 0.7, -0.26]] }, box([0.11, 0.07, 0.42], [k * 0.38, 0.9, 0.04], t.dark)]),
+    { shape: "tube", r: 0.026, colour: t.trim, points: [[-0.17, 0.55, 0.3], [-0.17, 0.26, 0.56], [0.17, 0.26, 0.56], [0.17, 0.55, 0.3]] }, { at: [0, 0.2, 0.62], tilt: 18, parts: [box([0.46, 0.04, 0.24], [0, 0, 0], t.trim), box([0.4, 0.05, 0.03], [0, 0.01, 0], t.dark)] },
+    { shape: "tube", r: 0.018, colour: t.trim, points: [[0.1, 0.4, 0], [0.42, 0.44, 0.1], [0.5, 0.52, 0.12]] }, { shape: "ball", r: 0.04, at: [0.5, 0.49, 0.12], colour: t.dark },
+  ],
+  barberpole: (t) => [rod(0.24, 0.12, [0, 0, 0], t.dark), rod(0.055, 0.75, [0, 0.12, 0], t.dark), rod(0.21, 0.1, [0, 0.85, 0], t.dark), rod(0.24, 0.07, [0, 0.95, 0], t.trim), rod(0.165, 1.15, [0, 1.02, 0], t.trim, { pattern: { type: "stripes", twist: 0.8, count: 1, size: 0.44, colour: t.colour } }), rod(0.24, 0.07, [0, 2.17, 0], t.trim), rod(0.21, 0.1, [0, 2.24, 0], t.dark), { shape: "ball", r: 0.19, at: [0, 2.32, 0], colour: t.trim }],
+  bench(t) { const w = t.size?.[0] ?? 1.7; return [...[0, 1, 2].map((i) => box([w, 0.05, 0.13], [0, 0.43, -0.16 + i * 0.16], t.wood)), ...[0, 1].map((i) => box([w, 0.13, 0.05], [0, 0.6 + i * 0.18, -0.27 - i * 0.03], t.wood)), ...[-1, 1].flatMap((k) => [{ shape: "tube", r: 0.03, colour: t.dark, points: [[k * w * 0.38, 0, 0.18], [k * w * 0.38, 0.42, 0.16], [k * w * 0.38, 0.42, -0.24], [k * w * 0.38, 0.95, -0.33]] }, { shape: "tube", r: 0.03, colour: t.dark, points: [[k * w * 0.38, 0.42, -0.22], [k * w * 0.38, 0, -0.3]] }])]; },
+  lamp(t) { const h = t.h ?? 3.8; return [rod(0.17, 0.3, [0, 0, 0], t.dark), rod(0.06, h - 0.9, [0, 0.3, 0], t.dark), rod(0.13, 0.06, [0, h - 0.62, 0], t.dark), { shape: "cylinder", r: 0.13, top: 0.21, h: 0.46, at: [0, h - 0.56, 0], colour: t.colour, glow: true }, { shape: "cone", r: 0.29, h: 0.24, at: [0, h - 0.1, 0], colour: t.dark }, { shape: "ball", r: 0.05, at: [0, h + 0.12, 0], colour: t.dark }]; },
+  plant: (t) => [{ shape: "cylinder", r: 0.17, top: 0.24, h: 0.42, at: [0, 0, 0], colour: t.pot ?? t.trim }, { shape: "cylinder", r: 0.26, h: 0.07, at: [0, 0.4, 0], colour: t.pot ?? t.trim }, ...Array.from({ length: 11 }, (_, i) => { const a = i * 2.4, l = 0.24 + (i % 4) * 0.07, u = 0.72 + (i % 5) * 0.14; return { shape: "tube", r: 0.05, end: 0.008, points: [[0, 0.44, 0], [Math.cos(a) * l * 0.5, u, Math.sin(a) * l * 0.5], [Math.cos(a) * l * 1.35, u + 0.08, Math.sin(a) * l * 1.35]] }; })],
+  table(t) { const [w, h, d] = t.size ?? [1.4, 0.76, 0.8]; return [box([w, 0.06, d], [0, h - 0.06, 0]), box([w * 0.88, 0.09, d * 0.82], [0, h - 0.15, 0], t.wood), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => rod(0.035, h - 0.06, [x * w * 0.42, 0, z * d * 0.38], t.dark)))]; },
+  counter(t) { const [w, h, d] = t.size ?? [2.6, 1.05, 0.8]; return [box([w, h - 0.08, d], [0, 0, 0], t.colour, { pattern: { type: "planks", size: 0.24, colour: t.line ?? t.dark } }), box([w + 0.16, 0.08, d + 0.16], [0, h - 0.08, 0], t.trim), box([w + 0.04, 0.12, d + 0.04], [0, 0, 0], t.dark)]; },
+  stall(t) { const w = t.size?.[0] ?? 2.8; return [...READY.counter({ ...t, size: [w, 1, 0.9], colour: t.wood }), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => rod(0.04, 2.5, [x * (w / 2 - 0.05), 0, z * 0.5], t.dark))), { shape: "roof", size: [1.7, 0.6, w + 0.5], turn: 90, at: [0, 2.45, 0], colour: t.trim, pattern: { type: "stripes", size: 0.4, colour: t.colour } }]; },
+  boat: (t) => [{ shape: "poly", depth: 1.3, points: [[-2.3, 0.95], [-1.75, 0.05], [1.5, 0.05], [2.5, 1.1], [1.6, 0.85], [-1.6, 0.8]] }, box([3.1, 0.08, 1.4], [-0.1, 0.78, 0], t.wood), rod(0.06, 3.9, [0.2, 0.8, 0], t.dark), { shape: "poly", depth: 0.05, at: [0.33, 1.25, 0], points: [[0, 0], [1.75, 0.15], [0, 3.1]], colour: t.trim }, { shape: "poly", depth: 0.05, at: [0.08, 1.15, 0], points: [[0, 0], [0, 3.2], [-1.95, 0.1]], colour: t.trim }],
+  sign: (t) => [rod(0.05, 2.2, [-0.55, 0, 0], t.dark), rod(0.05, 2.2, [0.55, 0, 0], t.dark), box([1.5, 0.85, 0.1], [0, 1.25, 0.02], t.trim), box([1.36, 0.71, 0.13], [0, 1.32, 0.02])],
+  bike: (t) => [-0.52, 0.52].flatMap((x) => [{ shape: "ring", r: 0.34, thick: 0.028, at: [x, 0, 0], colour: t.dark }, { shape: "ball", r: 0.045, at: [x, 0.295, 0], colour: t.trim }]).concat([[[-0.52, 0.34, 0], [-0.17, 0.75, 0], [0.38, 0.77, 0], [-0.08, 0.32, 0], [-0.52, 0.34, 0]], [[-0.08, 0.32, 0], [-0.2, 0.87, 0]], [[0.52, 0.34, 0], [0.36, 0.95, 0], [0.5, 1, 0]]].map((points) => ({ shape: "tube", r: 0.026, points })), [{ shape: "ball", size: [0.28, 0.08, 0.15], at: [-0.21, 0.85, 0], colour: t.dark }]),
+  shelf(t) { const [w, h] = t.size ?? [1.6, 1.9]; return [box([w, h, 0.05], [0, 0, -0.16], t.wood), ...[-1, 1].map((k) => box([0.06, h, 0.36], [(k * w) / 2, 0, 0], t.wood)), ...[0, 1, 2, 3].flatMap((n) => [box([w, 0.05, 0.36], [0, (n * (h - 0.05)) / 3, 0], t.wood), ...(n === 3 ? [] : Array.from({ length: 7 }, (_, i) => box([w * 0.09, h * (0.17 + ((i * 5 + n * 3) % 4) * 0.025), 0.22], [-w * 0.39 + i * w * 0.13, (n * (h - 0.05)) / 3 + 0.05, 0.02], [t.colour, t.trim, t.accent, t.dark][(i + n) % 4])))])]; },
+};
+
 const { min, max, abs, sqrt, sin, cos, tan, atan2, floor, hypot, PI } = Math;
 const clamp = (x, a = 0, b = 1) => min(b, max(a, x));
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -154,7 +201,9 @@ function build(scene) {
         child({ shape: "ball", colour: skin, at: [-0.12, y0 + 0.02, 0.12].map((v) => v * H), size: H * 0.055 });
         return;
       }
-      default: fail(`${where} has the shape "${thing.shape}". Shapes: box, roof, wedge, pyramid, cylinder, cone, ball, arch, disc, poly, turned, tube, ring, tree, person, or a group with parts`);
+      case "shop": case "house": case "barberchair": case "barberpole": case "bench": case "lamp": case "plant": case "table": case "counter": case "stall": case "boat": case "sign": case "bike": case "shelf":
+        return READY[thing.shape]({ trim: "paper", dark: "ink", glass: "ink", wood: thing.colour, accent: thing.colour, ...thing }).forEach((t, i) => add({ colour: thing.colour, ...t }, p, m, s * (thing.scale ?? 1), `${where}.${thing.shape}[${i}]`));
+      default: fail(`${where} has the shape "${thing.shape}". Shapes: box, roof, wedge, pyramid, cylinder, cone, ball, arch, disc, poly, turned, tube, ring, tree, person, ${Object.keys(READY).join(", ")}, or a group with parts`);
     }
   };
   const top = scene.things ?? [];

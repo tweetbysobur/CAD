@@ -73,6 +73,14 @@ describe("the check of the work", () => {
 
 describe("the drawing tool", () => {
   const scene = { size: [240, 200], colours: { ink: "#000", paper: "#fff", red: "#c00" }, things: [{ shape: "box", size: [6, 6, 6], colour: "red" }] };
+  it("draws every ready thing, also with no colours of its own named", async () => {
+    for (const shape of ["shop", "house", "barberchair", "barberpole", "bench", "lamp", "plant", "table", "counter", "stall", "boat", "sign", "bike", "shelf"]) {
+      const { data, W, H } = await draw({ size: [240, 200], colours: { ink: "#000", paper: "#fff", red: "#c00" }, camera: { eye: [0, 3, 14], look: [0, 1.5, 0], lens: 40 }, ground: false, things: [{ shape, colour: "red", at: [0, 0, 0], scale: ["plant", "bike", "bench", "table"].includes(shape) ? 3 : 1 }] });
+      let red = 0;
+      for (let i = 0; i < data.length; i += data.length / (W * H)) if (data[i]! > 150 && data[i + 1]! < 60) red++;
+      expect(red, shape).toBeGreaterThan(10);
+    }
+  });
   it("draws a solid thing where it stands", async () => {
     const { data, W, H } = await draw(scene);
     const at = (Math.round(H * 0.5) * W + W / 2) * 3;

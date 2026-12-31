@@ -4,8 +4,8 @@ import { z } from "zod";
 /** The kind of work a call is for. Each provider says which of its models does each job. */
 export type Job = "chat" | "plan" | "code" | "look";
 
-/** A model name, and how long a thinking model may think, if it takes that setting. */
-const choice = z.union([z.string(), z.object({ model: z.string(), effort: z.string() })]).transform((c) => (typeof c === "string" ? { model: c, effort: undefined } : c));
+/** A model name, how long a thinking model may think, and how much chance goes into its words, for models that take those settings. */
+const choice = z.union([z.string(), z.object({ model: z.string(), effort: z.string().optional(), temperature: z.number().min(0).max(2).optional() })]).transform((c): { model: string; effort?: string | undefined; temperature?: number | undefined } => (typeof c === "string" ? { model: c } : c));
 
 const providers = z.array(z.object({
   id: z.string().min(1),
@@ -82,7 +82,7 @@ type Chunk = {
 };
 
 async function call(provider: Provider, request: Request): Promise<Reply> {
-  const { model, effort } = provider.models[request.job]!;
+  const { model, effort, temperature } = provider.models[request.job]!;
   const key = provider.apiKeyEnv ? process.env[provider.apiKeyEnv] : undefined;
   if (provider.apiKeyEnv && !key) throw new ModelError(`${provider.id} has no key. Set ${provider.apiKeyEnv}.`, false);
 
@@ -97,7 +97,7 @@ async function call(provider: Provider, request: Request): Promise<Reply> {
       signal,
       headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
       body: JSON.stringify({
-        model, ...(effort ? { reasoning_effort: effort } : {}), stream: true, stream_options: { include_usage: true }, messages: request.messages.map(wire),
+        model, ...(effort ? { reasoning_effort: effort } : {}), ...(temperature === undefined ? {} : { temperature }), stream: true, stream_options: { include_usage: true }, messages: request.messages.map(wire),
         ...(request.tools?.length ? { tools: request.tools.map((t) => ({ type: "function", function: t })) } : {}),
       }),
     });

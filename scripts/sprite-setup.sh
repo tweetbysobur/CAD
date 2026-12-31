@@ -19,7 +19,7 @@ CAD_DATA_DIR=$HOME/data/pg
 CAD_ON_SPRITE=1
 CAD_GITHUB_URL=$GITHUB
 CAD_BOX_URL=$BOX
-CAD_PROVIDERS=[{"id":"zai","baseUrl":"$ZAI","models":{"chat":"glm-5.3-flash","plan":{"model":"glm-5.4","effort":"high"},"code":{"model":"glm-5.4","effort":"high"},"look":"glm-5v-turbo"}}]
+CAD_PROVIDERS=[{"id":"zai","baseUrl":"$ZAI","models":{"chat":"glm-5.3-flash","plan":{"model":"glm-5.4","effort":"high"},"code":{"model":"glm-5.4","effort":"high","temperature":0.2},"look":"glm-5v-turbo"}}]
 ENV
 # The key that creates workspaces, if there is one. Limited to names that start with build-.
 [ -f "$HOME/.cad-secrets" ] && cat "$HOME/.cad-secrets" >> .env.production.local
