@@ -30,8 +30,10 @@ Builds 1 to 4 had the goal "A task management SaaS for small teams". Builds 5 to
 | 7 | Finished in 4 minutes. A mark and colour of its own. The main button looked like plain text | The check finds such buttons, colliding text, and links that lead nowhere |
 | 8 | "Build a task management SaaS". CAD chose an older, unfinished project with a longer goal, whose folder was empty, and wrote the app there in 8 minutes. Sign up, projects, tasks and filters work. A second customer cannot open the first one's project | The check finds fields that touch their labels. A clean up script damaged the app's database, so the app now stops while a command may open it. A conversation now stays in its project, and saved files return when a workspace was replaced |
 | 9 | Another wallet page, finished in 7 minutes. Its own mark, pattern and colours. Hint text in the email field was too pale | The check measures hint text |
+| 10 | A booking app for a barber shop, from rules alone. Works, with an owner's page. Looked like a red block with a list | CAD opens the person's own projects during a build |
+| 11 | The same request. 17 tests pass, booking and cancelling work. It read past projects, but drew its scene like a stick figure and put the form in a bordered box | CAD sees its pages, compares them with the person's own, has a drawing tool, and must pass a check of every rule |
 
-The apps are first versions. None has teams or billing, and only build 8 has sign in.
+The apps are first versions. None has teams or billing.
 
 ## Risks
 | Risk | Answer |

@@ -23,7 +23,10 @@
 - Each file is stored with the rules that shaped it. After a run with commands, CAD copies the files back as they are now.
 - `run_command` keeps the exit code and the output. A pipe fails when any part of it fails.
 - `start_app` runs the app as a service on port 8080 and looks at a page the same way.
-- `use_app` drives the running app in a real browser and measures it on a phone and a wide screen. The browser and a font come from npm, so the network stays closed. The model cannot see pictures, so it gets words and numbers. The person gets the pictures.
+- `use_app` drives the running app in a real browser and measures it on a phone and a wide screen. The browser and a font come from npm, so the network stays closed.
+- `past_work` opens files and pictures in the repositories the person chose. A model that sees describes each picture for the model that builds.
+- `draw_scene` runs CAD's drawing tool in the workspace on a scene file, and gives back what a viewer sees in the result.
+- `check_work` holds the files against every rule, and the page against what the person sent and their own earlier work. The run cannot end with unchecked changes. After four rounds it ends, and the report names what is left.
 - Thinking time is a setting for each model. Without a limit, GLM spent more than a minute thinking before its first action.
 
 ## Sprites facts checked in the Fly.io docs on 30 December 2026
