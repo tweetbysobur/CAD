@@ -4,12 +4,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { startRun } from "@/lib/agent/run";
 import { register, type User } from "@/lib/auth";
 import { query } from "@/lib/db";
-import { modelFor, pastWork } from "@/lib/learn/past";
+import { modelFor, openSkills, pastWork, skillNames } from "@/lib/learn/past";
 import type { Reply, Request } from "@/lib/model/gateway";
 
 type Fake = { private?: boolean; files: Record<string, string>; pushed: string };
 const FAKE: Record<string, Fake> = {
   "own/shop": { pushed: "2026-05-01", files: { "README.md": "A shop", "src/util.ts": "export {}", "web/scene.ts": "draw the dunes\n".repeat(3000), "web/landing.css": ".hero{}", "docs/DESIGN.md": "One drawn world.", ".env.local": "KEY=1", "lib/secrets.ts": "no" } },
+  "own/brain": { pushed: "2026-01-01", files: { "BRAIN.md": "Cut before you add.", "design-knowledge/anti-slop.md": "No glow.", ".agents/skills/taste/SKILL.md": "One composition.", ".agents/skills/taste/references/type.md": "Big type.", ".agents/skills/video/SKILL.md": "Cut on the beat.", "node_modules/x/skills/evil/SKILL.md": "no", ".agents/settings.json": "{}" } },
   "own/vault": { pushed: "2026-06-01", private: true, files: { "DESIGN.md": "Private design" } },
   "own/other": { pushed: "2026-07-01", files: { "DESIGN.md": "Never chosen" } },
 };
@@ -66,5 +67,32 @@ describe("the person's own work, while CAD builds", () => {
     expect(JSON.stringify(asked[1]!.messages)).toContain("One drawn world.");
     const kept = await query<{ content: string }>("SELECT content FROM messages WHERE run_id = $1 AND role = 'tool'", [run.id]);
     expect(kept.map((m) => m.content).join()).not.toContain("One drawn world.");
+  });
+});
+
+describe("the person's own skills", () => {
+  let reader: User;
+  beforeAll(async () => {
+    reader = await register({ name: "r", email: "pr@example.com", password: "a long password", code: "" });
+    await query("INSERT INTO learnings (user_id, repos, status) VALUES ($1, $2, 'done')", [reader.id, JSON.stringify(["own/brain", "own/vault"])]);
+  });
+  it("finds the ones kept in an agent's folder, and none of a package", async () => {
+    expect(await skillNames(reader.id, {})).toEqual({ guides: ["BRAIN", "anti-slop"], skills: ["taste", "video"] });
+  });
+  it("opens them whole, with the guides, and tells what else there is", async () => {
+    const { skills, missing, more } = await openSkills(reader.id, {}, ["taste", "nothing"]);
+    expect(skills.map((s) => [s.name, s.text])).toEqual([["BRAIN", "Cut before you add."], ["anti-slop", "No glow."], ["taste", "One composition."]]);
+    expect([missing, more]).toEqual([["nothing"], ["taste/references/type.md"]]);
+    expect((await openSkills(reader.id, {}, ["taste/references/type.md"])).skills.at(-1)!.text).toBe("Big type.");
+  });
+  it("puts them in the instructions, and in those of the next message too", async () => {
+    const seen: string[] = [];
+    const model = (...r: Partial<Reply>[]) => async (q: Request): Promise<Reply> => { seen.push(q.messages[0]!.content!); return { text: "", toolCalls: [], provider: "t", model: "t", usage: { input: 1, output: 1 }, cutOff: false, ...r.shift() }; };
+    const run = await startRun(reader.id, "x", {}, model({ toolCalls: [{ id: "s1", name: "use_skills", arguments: '{"names":["taste"]}' }] }, { text: "ok" }));
+    await run.finished;
+    expect(seen[0]).not.toContain("One composition.");
+    expect(seen[1]).toContain('<skill name="taste">\nOne composition.');
+    await (await startRun(reader.id, "y", { conversationId: run.conversationId }, model({ text: "ok" }))).finished;
+    expect(seen[2]).toContain("One composition.");
   });
 });

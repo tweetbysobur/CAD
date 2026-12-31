@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds CAD in this Sprite and keeps it running. To update, unpack the new version in a new folder
 # and run this there. Never build in the folder that is running: its pages would break.
-# It finds the GitHub, Z.ai and Box connectors by itself. The only key on it is the limited one for workspaces.
+# It finds the GitHub and Z.ai connectors by itself. The only key on it is the limited one for workspaces.
 set -eu
 cd "$(dirname "$0")/.."
 connection() {
@@ -11,14 +11,12 @@ connection() {
 }
 GITHUB=$(connection github)
 ZAI=$(connection zai)
-BOX=$(connection box)
 [ -n "$ZAI" ] || { echo "Connect Z.ai to this Sprite first."; exit 1; }
 mkdir -p "$HOME/data"
 cat > .env.production.local <<ENV
 CAD_DATA_DIR=$HOME/data/pg
 CAD_ON_SPRITE=1
 CAD_GITHUB_URL=$GITHUB
-CAD_BOX_URL=$BOX
 CAD_PROVIDERS=[{"id":"zai","baseUrl":"$ZAI","models":{"chat":"glm-5.3-flash","plan":{"model":"glm-5.4","effort":"high"},"code":{"model":"glm-5.4","effort":"high","temperature":0.2},"look":"glm-5v-turbo"}}]
 ENV
 # The key that creates workspaces, if there is one. Limited to names that start with build-.

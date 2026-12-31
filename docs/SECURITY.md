@@ -10,13 +10,12 @@
 - Model errors go to the server log. The screen gets a short reason.
 - Tool input is checked against a schema. Each tool has a time limit.
 - Rules and tool results are marked to the model as information, not instructions.
-
 - The connected GitHub account serves only the first account of this CAD. Everyone else can read public repositories of a username. The server checks names from the browser against that list.
 - The first account is the owner. Create it before the address becomes public.
 - Commands run only in workspace Sprites. These hold no keys, belong to one person, and reach only the npm registry and Google Fonts.
 - The key that makes workspaces works only on Sprites named `build-`, allows five of them and expires after 30 days. It stays on CAD's own Sprite.
-- The connected Box account serves only the first account of this CAD. Nobody else can list or read it.
 - Workspace Sprites must never have a name that starts with `cad`. The connectors admit that prefix, and the GitHub one can write.
+- CAD has no tool that pushes, deploys or sends anything.
 - During a build CAD can open files only in the repositories the person chose to learn from. It refuses files that usually hold keys, such as `.env`. What it reads goes to the model provider for that build, and CAD does not keep it when the build ends.
 - Pictures a person attaches are made anew on the server, so nothing but the picture stays. They are stored with the conversation, shown only to that person, and sent to the model provider to be looked at.
 
@@ -28,6 +27,3 @@
 - A shared project page can be read by anyone with its link. The link has a random 12 character key, and stops working when the owner stops sharing. When the owner shares, CAD asks GitHub which source repositories are public, and shows sources from only those. Rule texts, files and command results are shown as they are, so they can still mention something private. The owner has to read the page first.
 - All projects of one person share a workspace, so one project can read another of the same person.
 - One app at a time runs in a workspace. Starting another replaces it.
-
-## Rules for the next phases
-- Pushing, deploying, deleting and sending need the person's approval each time.

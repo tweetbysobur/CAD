@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { addRuleAction, buildProjectAction, correctRuleAction, keepRuleAction, learnAction, learnFromBoxAction, registerAction, removeRuleAction, signInAction, runAppAction, type FormState, shareAction } from "@/app/actions";
+import { addRuleAction, buildProjectAction, correctRuleAction, keepRuleAction, learnAction, registerAction, removeRuleAction, signInAction, runAppAction, type FormState, shareAction } from "@/app/actions";
 
 function Problem({ state }: { state: FormState }) {
   return <p role="alert" className="text-bad empty:hidden">{state.problem}</p>;
@@ -165,29 +165,6 @@ export function ShareForm({ id, link }: { id: string; link?: string }) {
         <button className={link ? "btn btn-quiet" : "btn"} name="then" value={link ? "stop" : "share"} disabled={busy}>{busy ? "Working" : link ? "Stop sharing" : "Share this project"}</button>
       </div>
       <Problem state={state} />
-    </form>
-  );
-}
-
-export function BoxForm({ files, most }: { files: { id: string; name: string }[]; most: number }) {
-  const [state, action, busy] = useActionState(learnFromBoxAction, {});
-  const [chosen, setChosen] = useState(() => new Set<string>());
-  return (
-    <form action={action} className="space-y-4">
-      <ul className="rows">
-        {files.map((f) => (
-          <li key={f.id}>
-            <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2 hover:bg-mat-pale sm:px-4">
-              <input type="checkbox" name="file" value={f.id} checked={chosen.has(f.id)} className="size-5 accent-mat"
-                onChange={(e) => setChosen((old) => { const next = new Set(old); if (e.target.checked) next.add(f.id); else next.delete(f.id); return next; })} />
-              <span className="min-w-0 flex-1 truncate font-medium">{f.name}</span>
-            </label>
-          </li>
-        ))}
-      </ul>
-      {chosen.size > most && <p className="text-bad">Choose up to {most}. You have {chosen.size}.</p>}
-      <Problem state={state} />
-      <button className="btn" disabled={busy || !chosen.size || chosen.size > most}>{busy ? "Starting" : chosen.size ? `Learn from ${chosen.size} ${chosen.size === 1 ? "document" : "documents"}` : "Choose documents"}</button>
     </form>
   );
 }

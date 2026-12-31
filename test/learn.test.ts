@@ -105,7 +105,7 @@ describe("learning", () => {
 });
 
 describe("habits", () => {
-  const source = (repo: string, files: string[], text: Record<string, string> = {}): Source => ({ repo: `me/${repo}`, sha: "s", files: files.map((path) => ({ path, size: 2000 })), commits: [], text: new Map(Object.entries(text)) });
+  const source = (repo: string, files: string[], text: Record<string, string> = {}): Source => ({ repo: `me/${repo}`, sha: "s", files: files.map((path) => ({ path, size: 2000 })), skills: [], commits: [], text: new Map(Object.entries(text)) });
   it("says nothing when repositories disagree", () => {
     const kebab = ["user-card.tsx", "top-bar.tsx", "side-nav.tsx"], pascal = ["UserCard.tsx", "TopBar.tsx", "SideNav.tsx"];
     const names = (...s: Source[]) => habits(s).filter((h) => h.signal === "habit:component-files").map((h) => h.statement);

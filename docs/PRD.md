@@ -25,6 +25,3 @@ Not yet: people with no finished project to learn from, and teams that need work
 - Work continues when the page is closed.
 - CAD never reports a file, command or test that did not happen.
 - One person can never read another person's data.
-
-## Not in this version
-Figma, Telegram, MCP, deployment to production, team accounts.

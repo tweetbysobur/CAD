@@ -7,7 +7,7 @@ import { z } from "zod";
 export class GitHubError extends Error {}
 
 export type Repo = { fullName: string; branch: string; private: boolean; language: string | null; pushedAt: string };
-export type Snapshot = { repo: string; sha: string; files: { path: string; size: number }[]; commits: { sha: string; title: string }[] };
+export type Snapshot = { repo: string; sha: string; files: { path: string; size: number }[]; /** Written skills, wherever they are kept, also in a folder of an agent. */ skills: { path: string; size: number }[]; commits: { sha: string; title: string }[] };
 
 const base = () => process.env.CAD_GITHUB_URL?.replace(/\/$/, "");
 export const githubReady = () => Boolean(base());
@@ -45,6 +45,9 @@ export const isPublic = async (repo: string) => z.object({ private: z.boolean() 
 /** Files other people wrote, or a machine made, say nothing about the person. */
 const NOT_THEIRS = /(^|\/)(node_modules|vendor|third_party|\.claude|\.cursor|\.agents|dist|build|out|\.next|coverage|fixtures?|__generated__|generated|lib\/(openzeppelin|forge-std)[^/]*)\//;
 
+/** The folders of agents are left out above, but the skills in them are how the person wants agents to work. */
+const SKILL = /(^|\/)skills\/[^/]+\/(.+\/)?[^/]+\.md$/i, FOREIGN = /(^|\/)(node_modules|vendor|third_party)\//;
+
 export async function snapshot(repo: Repo): Promise<Snapshot> {
   const author = repo.fullName.split("/")[0]!;
   const log = z.array(z.object({ sha: z.string(), commit: z.object({ message: z.string() }), parents: z.array(z.unknown()) }));
@@ -56,6 +59,7 @@ export async function snapshot(repo: Repo): Promise<Snapshot> {
   return {
     repo: repo.fullName, sha,
     files: tree.tree.filter((f) => f.type === "blob" && !NOT_THEIRS.test(f.path)).map((f) => ({ path: f.path, size: f.size ?? 0 })),
+    skills: tree.tree.filter((f) => f.type === "blob" && SKILL.test(f.path) && !FOREIGN.test(f.path)).map((f) => ({ path: f.path, size: f.size ?? 0 })),
     commits: commits.filter((c) => c.parents.length < 2).map((c) => ({ sha: c.sha, title: c.commit.message.split("\n")[0]! })),
   };
 }

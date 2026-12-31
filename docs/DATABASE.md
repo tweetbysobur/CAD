@@ -18,10 +18,3 @@ Postgres 17 dialect, run in the app's own process by PGlite. The files sit on th
 | `audit_logs` | Sign-ins and rule changes |
 
 Every table a person owns has `user_id` or belongs to a row that has it. Foreign keys on `(id, user_id)` stop a rule, task or run from pointing at another person's project. A partial unique index allows one active run per conversation.
-
-## Entities considered and left out for now
-- UserProfiles, Skills, UserPreferences, Memories, MemorySources: all are `rules` with a category and evidence.
-- ModelProviders, ModelConfigurations: settings, not data.
-- ProjectDocuments, TaskExecutions, ExecutionLogs: covered by `project_files` and `commands`.
-- ConnectedAccounts: needed when other people connect their own GitHub.
-- TelegramConnections, Permissions: later phases.

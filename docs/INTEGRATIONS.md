@@ -4,16 +4,12 @@
 | --- | --- | --- |
 | Model provider | Reasoning. Any OpenAI style `/chat/completions` endpoint with streaming and tools | Working, tested live with Z.ai |
 | GitHub | Learning, read only, through a Sprites connector | Working, tested on real repositories |
-| Box | Learning from briefs and guides, read only, through a Sprites connector | Built, tested against a stand-in. Not yet used with a real account |
 | Fly.io Sprites | Workspaces where CAD builds | Working, tested with real builds |
-| Pinecone | Finding rules by meaning | Planned, phase 4. Postgres word search is used now |
-| Figma, Telegram, MCP | | Later |
 
 ## How learning works
 - CAD reads file lists, commit titles, package files, up to four source files and up to five guideline documents from each chosen repository. Its GitHub client can only send GET requests.
 - Habits are counted in plain code. At least two repositories must show one, and 60% of those it applies to must agree.
 - Written rules are picked by the model. Each needs an exact quote, which CAD looks up in the file. No match, no rule. A rule quoted from one repository is marked for checking.
-- From Box, CAD reads up to eight .md or .txt documents the person picks, and treats them the same way. Its Box client can only send GET requests too.
 - CAD stores the rule and the links, not the files.
 
 ## How building works
@@ -25,6 +21,7 @@
 - `start_app` runs the app as a service on port 8080 and looks at a page the same way.
 - `use_app` drives the running app in a real browser and measures it on a phone and a wide screen. The browser and a font come from npm, so the network stays closed.
 - `past_work` opens files and pictures in the repositories the person chose. A model that sees describes each picture for the model that builds.
+- `use_skills` opens the person's own written skills and guides in the repositories they chose. They stand whole in CAD's instructions for that work and are not stored. CAD cannot write a file before it has opened them.
 - `draw_scene` runs CAD's drawing tool in the workspace on a scene file, and gives back a score, what a viewer sees and at most three changes. It opens only when the app runs. Each picture gets four tries, all together twelve in a run, and the best try is kept. A check that finds the page weak opens each picture for two more.
 - `check_work` holds the files against every rule, and the page against what the person sent and their own earlier work. The run cannot end with unchecked changes. After four rounds it ends, and the report names what is left.
 - Thinking time is a setting for each model. Without a limit, GLM spent more than a minute thinking before its first action.

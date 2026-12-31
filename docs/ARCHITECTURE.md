@@ -16,7 +16,7 @@ flowchart LR
   H --> G[GitHub connector, read only]
   H --> D
   H --> M
-  T -. planned .-> S[Workspace Sprites]
+  T --> S[Workspace Sprites]
 ```
 
 | Part | File |
@@ -38,4 +38,4 @@ flowchart LR
 1. `POST /api/runs` stores the instruction, starts the loop and answers at once.
 2. The loop finds the rules that bear on the instruction, calls the model, runs its tools and repeats. Each event goes to `run_events`.
 3. `GET /api/runs/:id/events` replays stored events, then follows new ones. Any tab can join late or leave.
-4. If the process restarts, a run that was going is marked failed with the reason. It does not resume by itself yet.
+4. If the process restarts, every run that was going continues by itself from its last stored step. After three restarts CAD gives up on it and says so.

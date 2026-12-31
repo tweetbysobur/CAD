@@ -6,8 +6,7 @@ import { AuthError, credentials, register, registration, signIn } from "@/lib/au
 import { RunError, startRun } from "@/lib/agent/run";
 import { appStarted, getProject, lastConversation } from "@/lib/projects";
 import { GitHubError } from "@/lib/learn/github";
-import { BoxError } from "@/lib/learn/box";
-import { startBoxLearning, startLearning } from "@/lib/learn/learn";
+import { startLearning } from "@/lib/learn/learn";
 import { category, correctRule, keepRule, removeRule, statement, stateRule } from "@/lib/rules";
 import { share, unshare } from "@/lib/sharing";
 import { one } from "@/lib/db";
@@ -75,17 +74,6 @@ export async function learnAction(_: FormState, form: FormData): Promise<FormSta
     throw error;
   }
   redirect("/profile/github");
-}
-
-export async function learnFromBoxAction(_: FormState, form: FormData): Promise<FormState> {
-  const user = await requireUser();
-  try {
-    await startBoxLearning(user.id, form.getAll("file").map(String));
-  } catch (error) {
-    if (error instanceof BoxError) return { problem: error.message };
-    throw error;
-  }
-  redirect("/profile/box");
 }
 
 async function build(userId: string, projectId: string): Promise<never> {

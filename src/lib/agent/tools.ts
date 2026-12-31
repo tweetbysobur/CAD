@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getFile, look, view, readProject, listCommands, listFiles, saveFile, restoreFiles } from "../building";
 import { one, query } from "../db";
-import { modelFor, pastWork, PastWorkError, seenPictures } from "../learn/past";
+import { modelFor, openSkills, pastWork, PastWorkError, seenPictures, skillNames, type Skill } from "../learn/past";
 import { canSee, type ToolSpec } from "../model/gateway";
 import { drawAgain, drawPicture, TRIES, type Drawings } from "./drawing";
 import { describePage, judgePage, judgeRules, type Asker, type Model } from "./eye";
@@ -11,7 +11,7 @@ import { CATEGORIES, category, findRules, stateRule, statement, type Rule } from
 import { syntaxProblem } from "../syntax";
 import { inside, MAX_SECONDS, readWorkspaceFile, needsAppPaused, openWorkspace, run, serve, WorkspaceError, whileAppPaused, workspaceReady, writeFile } from "../workspace";
 
-export type Context = { userId: string; runId: string; conversationId: string; projectId: string | null; rules: Rule[]; signal: AbortSignal; model?: Model; /** Pictures the person sent, and what CAD saw in them. */ inspiration?: { jpeg: string; notes: string }[]; /** Where the check of the work stands. */ check?: { due: boolean; times: number; /** Rules that held in an earlier round. */ held?: Set<string> }; /** The pictures drawn in this run, and how often. */ drawings?: Drawings };
+export type Context = { userId: string; runId: string; conversationId: string; projectId: string | null; rules: Rule[]; /** Their guides and skills for this work, whole. */ skills?: Skill[]; signal: AbortSignal; model?: Model; /** Pictures the person sent, and what CAD saw in them. */ inspiration?: { jpeg: string; notes: string }[]; /** Where the check of the work stands. */ check?: { due: boolean; times: number; /** Rules that held in an earlier round. */ held?: Set<string> }; /** The pictures drawn in this run, and how often. */ drawings?: Drawings };
 
 type Tool<S extends z.ZodType = z.ZodType> = {
   description: string;
@@ -29,7 +29,7 @@ const tool = <S extends z.ZodType>(t: Tool<S>) => t as unknown as Tool;
 
 export class ToolError extends Error {}
 const told = (error: unknown): never => { throw error instanceof LimitError ? new ToolError(error.message) : error; };
-const ROUNDS = 4;
+const ROUNDS = 4, SKILL_ROOM = 90_000;
 /** Faults a browser can measure. No opinion about the design outweighs them. */
 const BROKEN = /Cut off at the right|wider than the screen|did not open|no working styles|do not load|Error in the page|^[45]\d\d for /;
 const asker = (c: Context): Asker => ({ userId: c.userId, runId: c.runId, signal: c.signal, model: c.model });
@@ -99,6 +99,23 @@ export const TOOLS: Record<string, Tool> = {
     label: (i) => (!i.project ? "Looking through your past projects" : i.path ? `${/\.(png|jpe?g|webp)$/i.test(i.path) ? "Looking at" : "Reading"} ${i.path.split("/").pop()} in your ${i.project.split("/").pop()}` : `Opening your ${i.project.split("/").pop()}`),
     run: (i, c) => pastWork(c.userId, c, i, canSee() ? (jpeg, name) => describePage(asker(c), jpeg, name) : undefined),
   }),
+  use_skills: tool({
+    description: "Open this person's own skills: the written methods they want their agents to work by. Call it without names for the list, then with the 3 to 6 that fit this work. For anything with a screen that is their skills for taste, page design, layout, type, colour, surfaces and copy, not one for video or another platform. Their general guides come along by themselves. What you open stands whole in your instructions from then on. A longer skill has more files, which you open by name, such as taste/references/type.md.",
+    timeoutMs: 120_000,
+    input: z.object({ names: z.array(z.string().max(200)).max(8).default([]) }),
+    label: (i) => (i.names.length ? `Opening your skills: ${i.names.map((n) => n.split("/").slice(-1)[0]).join(", ")}` : "Looking through your skills"),
+    run: async (i, c) => {
+      try {
+        if (!i.names.length) return await skillNames(c.userId, c);
+        const { skills, missing, more } = await openSkills(c.userId, c, i.names);
+        const all = new Map([...(c.skills ?? []), ...skills].map((s) => [`${s.repo}:${s.name}`, s]));
+        let room = SKILL_ROOM;
+        c.skills = [...all.values()].filter((s) => (room -= s.text.length) >= 0);
+        return { in_your_instructions: c.skills.map((s) => s.name), ...(missing.length ? { not_found: missing } : {}), ...(c.skills.length < all.size ? { no_room_for: [...all.values()].filter((s) => !c.skills!.includes(s)).map((s) => s.name) } : {}), ...(more.length ? { more_files: more } : {}), next: "Work by them from now on. In docs/DESIGN.md say what each one decides here." };
+      } catch (error) { throw error instanceof PastWorkError ? error : new ToolError("Your skills could not be read from GitHub this time. Try once more."); }
+    },
+    show: (o) => (o.in_your_instructions ? { detail: `Working by:\n${o.in_your_instructions.map((n: string) => `- ${n}`).join("\n")}` } : {}),
+  }),
   add_steps: tool({
     description: "Add steps to the plan of the open project, in the order they should be done.",
     needs: "project",
@@ -127,13 +144,17 @@ export const TOOLS: Record<string, Tool> = {
     },
   }),
   write_file: tool({
-    description: "Create or replace one whole text file in the project. Call it once for each file. A file with a syntax error is refused. rules is required: the ids of the rules that show in this file, such as R3, at most four, or an empty list when none does. modelled_on: when you built this file from one of theirs that you opened with past_work, name it as project:path. A file you have not read is not replaced.",
+    description: "Create or replace one whole text file in the project. Call it once for each file. A file with a syntax error is refused. rules: the ids of the rules that show in this file, such as R3, at most four. modelled_on: when you built this file from one of theirs that you opened with past_work, name it as project:path. A file you have not read is not replaced.",
     needs: "workspace",
     timeoutMs: 60_000,
-    input: z.object({ path: z.string().min(1).max(200), content: z.string().max(200_000), rules: z.array(z.string()).max(60).transform((r) => r.slice(0, 8)), modelled_on: z.string().max(400).optional() }),
+    input: z.object({ path: z.string().min(1).max(200), content: z.string().max(200_000), rules: z.array(z.string()).max(60).default([]).transform((r) => r.slice(0, 8)), modelled_on: z.string().max(400).optional() }),
     label: (i) => `Writing ${i.path}`,
     run: async (i, c) => {
       const path = inside(i.path);
+      if (!c.skills) {
+        const has = await skillNames(c.userId, c).catch(() => undefined);
+        if (has && has.guides.length + has.skills.length) throw new ToolError(`Not saved yet. This person has written down how they work. Call use_skills first with the skills that fit this work. Their skills: ${has.skills.join(", ") || "only guides, which come along by themselves"}.`);
+      }
       if (!seen(c).has(path) && !(await getFile(c.userId, c.projectId!, path))) {
         const there = await readWorkspaceFile(c.userId, c.projectId!, path, c.signal);
         seen(c).add(path);
@@ -211,7 +232,7 @@ export const TOOLS: Record<string, Tool> = {
       const quiet = async <T,>(work: Promise<T>) => work.catch((error) => { if (c.signal.aborted) throw error; console.error("a check gave no answer", error); return undefined; });
       const [rules, seen] = await Promise.all([
         quiet(readProject(c.userId, c.projectId!, c.signal).then((files) => judgeRules(asker(c), c.rules, files, { goal: project.goal, checks }))),
-        project.app_url && canSee() ? quiet(view(c.userId, c.projectId!, i.page, [], c.signal).then(async (v) => ({ hard: v.problems.filter((p) => BROKEN.test(p)), opinion: await quiet(judgePage(asker(c), v.shots, { inspiration: (c.inspiration ?? []).map((p) => p.jpeg), theirs: seenPictures(c) }, { goal: project.goal, rules: c.rules.filter((r) => r.category === "design") })) }))) : undefined,
+        project.app_url && canSee() ? quiet(view(c.userId, c.projectId!, i.page, [], c.signal).then(async (v) => ({ hard: v.problems.filter((p) => BROKEN.test(p)), opinion: await quiet(judgePage(asker(c), v.shots, { inspiration: (c.inspiration ?? []).map((p) => p.jpeg), theirs: seenPictures(c) }, { goal: project.goal, rules: c.rules.filter((r) => r.category === "design"), skills: c.skills })) }))) : undefined,
       ]);
       const page = seen?.opinion, hard = seen?.hard ?? [];
       // A rule that held before and now fails is the judge changing its mind more often than new damage, so it is only advice.

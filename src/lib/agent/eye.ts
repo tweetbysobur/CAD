@@ -62,7 +62,7 @@ const FAULTS = {
 export type Opinion = { score: number; must_fix: string[] };
 
 /** Looks at the finished page beside what the person sent, or beside their own earlier work. */
-export async function judgePage(c: Asker, page: { wide?: string; phone?: string }, others: { inspiration: string[]; theirs: string[] }, brief: { goal: string; rules: Rule[] }): Promise<Opinion | undefined> {
+export async function judgePage(c: Asker, page: { wide?: string; phone?: string }, others: { inspiration: string[]; theirs: string[] }, brief: { goal: string; rules: Rule[]; skills?: { name: string; text: string }[] | undefined }): Promise<Opinion | undefined> {
   const own = [page.wide, page.phone].filter((p) => p !== undefined), inspiration = others.inspiration.slice(0, 2), theirs = others.theirs.slice(0, 3 - inspiration.length);
   if (!own.length) return undefined;
   const parts = [`Picture 1${own.length > 1 ? " is the new page on a wide screen, picture 2 the same page on a phone" : " is the new page"}.`,
@@ -73,7 +73,7 @@ The product: ${brief.goal}
 ${brief.rules.length ? `The person's design rules:\n${brief.rules.map((r) => `- ${r.statement}`).join("\n")}\n` : ""}
 Judge only the new page: first impression, composition, the main picture (is it well drawn and does it carry the first screen), type, spacing, use of width, empty areas, alignment, contrast, a word alone on a line, bordered boxes that need no border, the phone layout, and every design rule above. Compare it with the other pictures.
 Score: 9 or 10, a top studio would show it. 8, ready to ship. 6 or 7, correct but plain. 5 or less, looks machine made. Do not be kind.
-Before the score, answer five questions about the new page only, true or false, by what you see and not by what it could become:
+${brief.skills?.length ? `What this person wrote about good and bad design. Hold the page to it, and name the skill in a fix that comes from it:\n${brief.skills.map((s) => `=== ${s.name}\n${s.text.slice(0, 5_000)}`).join("\n").slice(0, 24_000)}\n===\n` : ""}Before the score, answer five questions about the new page only, true or false, by what you see and not by what it could become:
 "can_do_it": the main thing the product is for can be started right here, with real choices on the screen. A message that nothing can be done yet means false.
 "has_picture": a drawing, photo or view of the real product carries the first screen. A plain colour behind text means false.
 "filled": no large empty half or band without a purpose.

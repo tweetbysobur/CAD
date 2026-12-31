@@ -150,7 +150,6 @@ CAD runs on a [Fly.io Sprite](https://fly.io/sprites) and builds in other Sprite
 | **Workspace Sprites** | Each person gets one. CAD writes, tests and runs the apps there | Working |
 | **GitHub connector** | Reads the projects you choose, and opens them during a build | Working |
 | **Z.ai connector** | The models that think, write code and look at pictures | Working |
-| **Box connector** | Learns from briefs and guides kept in Box | Built and tested against a stand-in. Not used with a real account yet |
 
 ## Privacy and safety
 
@@ -190,11 +189,11 @@ npm run typecheck && npm test
 | Folder | What is in it |
 | --- | --- |
 | [`src/lib/agent/`](src/lib/agent) | The agent: its loop, its tools, and how it sees and checks its work |
-| [`src/lib/learn/`](src/lib/learn) | Learning from GitHub and Box, and opening past projects during a build |
+| [`src/lib/learn/`](src/lib/learn) | Learning from GitHub, and opening past projects during a build |
 | [`src/lib/model/`](src/lib/model) | One way to call any model, with retry and a second choice |
 | [`src/app/`](src/app), [`src/components/`](src/components) | The website, made with Next.js and Tailwind |
 | [`scripts/scene.mjs`](scripts/scene.mjs) | The drawing tool. It turns a list of solid shapes into a printed scene with real light and shadow |
-| [`docs/`](docs) | [Architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md), [integrations](docs/INTEGRATIONS.md), [database](docs/DATABASE.md), [security](docs/SECURITY.md) and [the order of work](docs/ROADMAP.md) |
+| [`docs/`](docs) | [Architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md), [integrations](docs/INTEGRATIONS.md), [database](docs/DATABASE.md), [security](docs/SECURITY.md) and [what was built and tried](docs/ROADMAP.md) |
 
 The print style of the art follows [RUA](https://github.com/tweetbysobur/RUA), an earlier project of ours. No RUA code is used.
 

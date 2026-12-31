@@ -83,6 +83,38 @@ export async function pastWork(userId: string, run: object, ask: { project?: str
     throw error;
   }
 }
+/** How the person works and what they reject, in their own words. These always count. */
+const GUIDE = /(^|\/)(BRAIN|PRINCIPLES|TASTE)\.md$|(^|\/)(design-knowledge|principles)\/[^/]+\.md$|(^|\/)[^/]*anti-?slop[^/]*\.md$/i;
+const MAX_GUIDES = 30_000, MAX_SKILL = 24_000;
+export type Skill = { name: string; repo: string; url: string; text: string };
+type Found = { name: string; path: string; size: number; at: Snapshot };
+
+async function written(userId: string, run: object): Promise<{ guides: Found[]; skills: Found[] }> {
+  const m = memory(run), repos = await (m.repos ??= chosen(userId));
+  const shots = (await Promise.all(repos.map((r) => (m.open.get(r.fullName) ?? m.open.set(r.fullName, snapshot(r)).get(r.fullName)!).catch(() => undefined)))).filter((s) => s !== undefined);
+  const skills = new Map<string, Found>();
+  for (const at of shots) for (const f of at.skills) {
+    if (NEVER.test(f.path) || f.size > MAX_FILE) continue;
+    const inner = f.path.slice(f.path.search(/(^|\/)skills\//i)).replace(/^\/?skills\//i, "");
+    const name = inner.replace(/\/SKILL\.md$/i, "");
+    if (!skills.has(name.toLowerCase())) skills.set(name.toLowerCase(), { name, path: f.path, size: f.size, at });
+  }
+  return { guides: shots.flatMap((at) => readable(at).filter((f) => GUIDE.test(f.path)).map((f) => ({ name: f.path.split("/").pop()!.replace(/\.md$/i, ""), path: f.path, size: f.size, at }))), skills: [...skills.values()] };
+}
+
+/** The names of the skills this person keeps. Files that belong to a skill have a slash in their name and are left out here. */
+export const skillNames = async (userId: string, run: object) => { const { guides, skills } = await written(userId, run); return { guides: guides.map((g) => g.name), skills: skills.filter((s) => !s.name.includes("/")).map((s) => s.name).sort() }; };
+
+/** Their guides, always, and the skills asked for, whole. */
+export async function openSkills(userId: string, run: object, names: string[]): Promise<{ skills: Skill[]; missing: string[]; more: string[] }> {
+  const { guides, skills } = await written(userId, run);
+  const wanted = names.map((n) => ({ n, found: skills.find((s) => s.name.toLowerCase() === n.trim().toLowerCase().replace(/^\/|\/SKILL\.md$/gi, "")) }));
+  let room = MAX_GUIDES;
+  const base = guides.filter((g) => (room -= g.size) >= 0), picked = wanted.flatMap((w) => w.found ?? []);
+  const text = await Promise.all([...base, ...picked].map(async (f) => ({ name: f.name, repo: f.at.repo, url: fileUrl(f.at, f.path), text: (await readFile(f.at, f.path)).slice(0, MAX_SKILL) })));
+  return { skills: text, missing: wanted.filter((w) => !w.found && !guides.some((g) => g.name.toLowerCase() === w.n.toLowerCase())).map((w) => w.n), more: skills.filter((s) => picked.some((p) => s.name.startsWith(`${p.name}/`))).map((s) => s.name).slice(0, 40) };
+}
+
 const telling = (s: Snapshot) => readable(s).filter((f) => rank(f.path) < TELLING.length).sort((a, b) => rank(a.path) - rank(b.path) || a.path.split("/").length - b.path.split("/").length || b.size - a.size).map((f) => ({ path: f.path, size: f.size }));
 
 /** Only a file CAD really opened in this run can stand as a model for a new one. */

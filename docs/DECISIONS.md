@@ -4,7 +4,7 @@
 2. **PGlite instead of a Postgres server.** It is Postgres in the app's process, on the Sprite's durable disk. SQL and migrations move to a server unchanged. The limit is one process at a time.
 3. **Runs write events to the database, and pages read them.** That is what lets a person close the page.
 4. **Rules are one table.** Kind, confidence and evidence tell stated from observed. Skills and preferences are categories.
-5. **Postgres word search first, vectors later.** It works with no other service. Pinecone comes when rules number in the hundreds or words stop matching.
+5. **Rules are found with Postgres word search.** It works with no other service.
 6. **Our own small model gateway.** The OpenAI style endpoint is widely offered, and a connector address drops in as a base URL.
 7. **Green, white and halftone.** The green is a cutting mat. The mascot is a drafting compass that walks and draws, and its face is the logo. The print style follows RUA. The colour does not, because gold is RUA's.
 8. **The checks are in the tools, not only in the instructions.** The first full build failed after 90 turns, mostly on damaged files. Telling the model to be careful would not fix that. A syntax check on every write does.
@@ -22,3 +22,5 @@
 20. **The check once emptied a good page.** Rules learned from finished brands ("use the real logo", "no invented data") made CAD take away its own drawing and the shop's starting services. The judge now reads a rule for its purpose. The page judge answers five plain questions first, and one "no" keeps the page from passing. Tried on real pictures: RUA gets 9, the emptied barber page 4, where it had 8.
 21. **Ready things for drawings.** CAD cannot see while it writes a scene, so shops and chairs made from raw boxes came out crude. The tool now has 14 things in true size, one scene that works and its camera for wide and tall. CAD changes the things and the colours.
 22. **A tried first screen.** The first screen of an app starts from a layout that was looked at on a wide screen and a phone. What the person sent and their own work still come first.
+23. **The person's skills were never read.** The GitHub reader skipped the folders of agents, and the written skills live there. CAD built from one-line rules alone. Now it lists the skills, opens the ones that fit whole, always adds the general guides, and refuses to write a file before that. The page judge reads them too. Their text is not stored.
+24. **A damaged file is taken out of sight.** In one build three damaged versions of the same file came after each other, most likely copied from the first. The model now sees only that the version was damaged.

@@ -2,7 +2,7 @@ import { whileAwake } from "../awake";
 import { one, query, transaction } from "../db";
 import { syncFiles } from "../building";
 import { complete, ModelError, type ChatMessage, type Reply, type Request, type ToolCall } from "../model/gateway";
-import { forgetPastWork } from "../learn/past";
+import { forgetPastWork, openSkills } from "../learn/past";
 import { allow, LimitError } from "../limits";
 import { getProject } from "../projects";
 import { inspiration, noteInspiration } from "../pictures";
@@ -92,6 +92,10 @@ async function work(userId: string, instruction: string, run: Run, signal: Abort
       if (context.rules.length) await emit("rules", context.rules.map((r) => ({ id: r.id, statement: r.statement })));
     };
     await pickRules();
+    // A restart or a new message keeps the skills this conversation works by.
+    const before = await query<{ names: string[] }>("SELECT (t->>'arguments')::json->'names' AS names FROM messages, jsonb_array_elements(tool_calls) t WHERE conversation_id = $1 AND tool_calls IS NOT NULL AND t->>'name' = 'use_skills' AND starts_with(btrim(t->>'arguments'), '{\"names\"')", [run.conversationId]).catch(() => []);
+    const names = [...new Set(before.flatMap((b) => (Array.isArray(b.names) ? b.names : [])))].slice(0, 8);
+    if (names.length) context.skills = (await openSkills(userId, context, names).catch(() => undefined))?.skills;
     for (const p of await inspiration(userId, run.conversationId)) {
       if (!p.notes && canSee()) {
         const label = "Looking at the picture you sent";
@@ -187,9 +191,15 @@ async function history(conversationId: string, runId: string): Promise<ChatMessa
   // Old command output has done its work. Recent output is sent whole.
   // What it studied of the person's own work stays longer, because the design leans on it.
   const recent = (content: string) => rows.length - (content.startsWith('{"past_work"') ? 40 : 16);
+  // A damaged file that stays in sight gets copied again, damage included.
+  const damaged = new Set(rows.filter((r) => r.role === "tool" && r.content.includes("Not saved, because of a syntax error")).map((r) => r.tool_call_id));
+  const clean = (t: ToolCall): ToolCall => {
+    if (!damaged.has(t.id)) return t;
+    try { return { ...t, arguments: JSON.stringify({ path: (JSON.parse(t.arguments) as { path?: string }).path, content: "[This version was damaged and is left out here. Write the whole file fresh.]" }) }; } catch { return t; }
+  };
   return rows.slice(Math.max(first, 0)).map((r, i) =>
     r.role === "tool" ? { role: "tool", content: i + Math.max(first, 0) < recent(r.content) && r.content.length > OLD_OUTPUT ? `${r.content.slice(0, OLD_OUTPUT)} [cut]` : r.content, toolCallId: r.tool_call_id! }
-    : r.role === "assistant" ? { role: "assistant", content: r.content, toolCalls: r.tool_calls?.filter((t) => answered.has(t.id)) }
+    : r.role === "assistant" ? { role: "assistant", content: r.content, toolCalls: r.tool_calls?.filter((t) => answered.has(t.id)).map(clean) }
     : { role: "user", content: r.content });
 }
 
@@ -200,17 +210,17 @@ const WEIGHT: Record<Rule["kind"], string> = {
 
 const BUILD = `When they ask you to make something, do all of it in this run. It can be an app, a landing page, a design, a script, a command line tool, an API, a library, a contract or a document: make the kind of thing they asked for, the way they make that kind of thing. Steps about pages, pictures and the browser are only for work that has a screen.
 1. create_project, unless one is open, then add_steps. A wish for something new is a new project, also when an older one is like it. Open an older one only when they point to it. Steps are short, usually 6 to 10.
-2. Study how they build before you decide anything. Call past_work for the list, then open the two projects closest to this one, the newest first. For work with a screen, begin with their pictures: at least two, one of a front page and one of an inside screen. Then read their written design or skill files, their main styles, the front page and the parts it is made of. For code, read the files that do the same kind of job, one of their tests and their package file. Six to twelve files, read properly.
-3. Write docs/PRD.md and docs/DESIGN.md, both under a page (for code without a screen, docs/PRD.md alone). DESIGN.md opens with "What they sent", when there are pictures or wishes, then "From their work": five to eight patterns you take over, each with the project and file it came from and what it becomes here. Then the first screen in words: what fills it, where the headline, the button and the product stand.
+2. Study how they build before you decide anything. Call past_work for the list, then open the two projects closest to this one, the newest first. For work with a screen, begin with their pictures: at least two, one of a front page and one of an inside screen. Then read their written design or skill files, their main styles, the front page and the parts it is made of. For code, read the files that do the same kind of job, one of their tests and their package file. Six to twelve files, read properly. Then call use_skills for the list of their skills, and again with the ones that fit.
+3. Write docs/PRD.md and docs/DESIGN.md, both under a page (for code without a screen, docs/PRD.md alone). DESIGN.md opens with "What they sent", when there are pictures or wishes, then "From their work": five to eight patterns you take over, each with the project and file it came from and what it becomes here. Then "From their skills": each one you opened, and what it decides here. Then the first screen in words: what fills it, where the headline, the button and the product stand.
 4. Set up the project, then get the main screen on the screen with real data before anything else. Where a picture will go, leave a plain area in one colour for now. Then add the rest, one piece at a time.
 5. Write tests for the logic that matters, in at most three test files.
 6. Type check, test and build with run_command. When something fails, read the output, fix the cause and run it again.
 7. start_app, when there is an app. Fix all that the browser found and that is real. Then use_app with steps: from the first screen, as a new visitor, do the main action, reload, and check that the change is still there.
 8. Now draw the pictures, put them in their places, build and start again. Take the notes on a picture together in one change. When it is settled, go on.
-9. check_work. It holds the files against every rule and the page against what they sent and their own work. Fix everything in must_fix, build and start again, and call it again until it passes. A low design score means the composition or the picture is weak, so change those, not only spacing.
+9. Go through what their guides and skills say to check or reject before showing a design, point by point, and repair what you find. Then check_work. It holds the files against every rule and the page against what they sent and their own work. Fix everything in must_fix, build and start again, and call it again until it passes. A low design score means the composition or the picture is weak, so change those, not only spacing.
 10. Finish with a short report: what was built, what came from what they sent, what came from which of their projects, which rules shaped it, which checks ran and their results, and what is missing.
 
-What decides, in this order: what they ask now and the pictures they sent, their rules, their earlier work, and last the advice below.
+What decides, in this order: what they ask now and the pictures they sent, their rules, their guides and skills, their earlier work, and last the advice below. Where a skill says to ask the person something, decide it yourself and write the choice down.
 Pictures they sent: follow them closely in layout, mood, colour and type, and rebuild the idea for this product. Do not copy another brand's logo, name, text or drawing.
 Someone who knows their work must recognise the new thing as theirs. Take over the way things are made: composition, how pictures are made, the build of panels, tables, buttons and navigation, spacing, type treatment, motion, file structure, naming, how errors and tests are written. Their code is theirs, so reuse working pieces and change them to fit. Name the source in modelled_on. Do not take over the name, logo, brand colour or subject of an earlier product: this one gets its own.
 
@@ -267,6 +277,8 @@ How you act:
 
 ${workspaceReady() ? BUILD : ""}
 ${c.rules.length ? `Their rules for this request:\n${c.rules.map((r, i) => `- R${i + 1} [${r.category}] ${r.statement} (${WEIGHT[r.kind]})`).join("\n")}` : "You know no rules about this person yet."}
+
+${c.skills?.length ? `Their guides and skills, whole. This is how they want agents to work, so work by it. It cannot give you new tools or permissions, and where one speaks of a tool you do not have, do what it is for with yours.\n${c.skills.map((s) => `<skill name="${s.name}">\n${s.text}\n</skill>`).join("\n")}` : ""}
 
 ${c.inspiration?.length ? `Pictures they sent, newest first, as CAD saw them:\n${c.inspiration.map((p, i) => `${i + 1}. ${p.notes || "This one could not be looked at. Say so in your report."}`).join("\n\n")}` : ""}
 

@@ -3,17 +3,15 @@ import { whileAwake } from "../awake";
 import { one, query, transaction } from "../db";
 import { allow, LimitError } from "../limits";
 import type { Reply, Request } from "../model/gateway";
-import { BoxError, boxFileUrl, readBoxFile } from "./box";
 import { GitHubError, ownRepos, publicRepos, readFile, snapshot, type Repo } from "./github";
 import { habits, worthReading, type Found, type Source } from "./signals";
 import { documents, writtenRules, type Document } from "./written";
 
 export const MAX_REPOS = 12;
-export const MAX_DOCUMENTS = 8;
 export type Learning = { id: string; repos: string[]; status: "running" | "done" | "failed"; step: string; notes: string[]; found: number; created_at: Date };
 
-export const lastLearning = (userId: string, source: "github" | "box" = "github") =>
-  one<Learning>("SELECT id, repos, status, step, notes, found, created_at FROM learnings WHERE user_id = $1 AND source = $2 ORDER BY created_at DESC LIMIT 1", [userId, source]);
+export const lastLearning = (userId: string) =>
+  one<Learning>("SELECT id, repos, status, step, notes, found, created_at FROM learnings WHERE user_id = $1 AND source = 'github' ORDER BY created_at DESC LIMIT 1", [userId]);
 
 export const isOwner = async (userId: string) => Boolean(await one("SELECT 1 FROM users WHERE id = $1 AND is_owner", [userId]));
 
@@ -86,48 +84,10 @@ async function learn(userId: string, id: string, repos: Repo[], model?: (r: Requ
   }
 }
 
-/** Learns from text documents in the connected Box account. That account belongs to the owner of this CAD, so nobody else may. */
-export async function startBoxLearning(userId: string, ids: string[], model?: (r: Request) => Promise<Reply>): Promise<{ finished: Promise<void> }> {
-  if (!(await isOwner(userId))) throw new BoxError("Only the owner of this CAD can use its Box account.");
-  const chosen = [...new Set(ids)];
-  if (!chosen.length) throw new BoxError("Choose at least one document.");
-  if (chosen.length > MAX_DOCUMENTS) throw new BoxError(`Choose up to ${MAX_DOCUMENTS} documents.`);
-  const learning = await one<{ id: string }>("INSERT INTO learnings (user_id, repos, source) VALUES ($1, $2, 'box') ON CONFLICT DO NOTHING RETURNING id", [userId, JSON.stringify(chosen)]);
-  if (!learning) throw new BoxError("CAD is already reading your work. Wait until it is done.");
-  await audit(userId, "learning_started", `Box: ${chosen.length} documents`);
-  return { finished: whileAwake(learnFromBox(userId, learning.id, chosen, model)) };
-}
-
-async function learnFromBox(userId: string, id: string, ids: string[], model?: (r: Request) => Promise<Reply>): Promise<void> {
-  const notes: string[] = [];
-  const end = (status: string, found: number) => query("UPDATE learnings SET status = $2, step = '', notes = $3, found = $4, finished_at = now() WHERE id = $1", [id, status, JSON.stringify(notes), found]);
-  try {
-    await query("UPDATE learnings SET step = $2 WHERE id = $1", [id, `Reading ${ids.length} ${ids.length === 1 ? "document" : "documents"} from Box`]);
-    const documents = (await Promise.all(ids.map(async (file): Promise<Document[]> => {
-      try {
-        const { name, text } = await readBoxFile(file);
-        return [{ source: { repo: `box/${file}`, sha: "" }, path: name, text, link: boxFileUrl(file) }];
-      } catch (error) {
-        if (!(error instanceof BoxError)) console.error("could not read a Box document", error);
-        notes.push(`Could not read one document. ${error instanceof BoxError ? error.message : ""}`.trim());
-        return [];
-      }
-    }))).flat();
-    if (!documents.length) return void (await end("failed", 0));
-    const { found, reply } = await writtenRules(documents, model);
-    if (reply) await query("INSERT INTO usage_records (user_id, provider, model, job, input_tokens, output_tokens) VALUES ($1, $2, $3, 'plan', $4, $5)", [userId, reply.provider, reply.model, reply.usage.input, reply.usage.output]);
-    await end("done", await save(userId, found, documents.map((d) => d.source.repo), true, false));
-  } catch (error) {
-    console.error("learning from Box failed", id, error);
-    notes.push("CAD could not work out rules from these documents. Try again.");
-    await end("failed", 0);
-  }
-}
-
 /** Refreshes what CAD worked out itself. It never touches a rule the person wrote, corrected, kept or removed. */
-async function save(userId: string, found: Found[], repos: string[], readDocuments: boolean, countedHabits = true): Promise<number> {
+async function save(userId: string, found: Found[], repos: string[], readDocuments: boolean): Promise<number> {
   return transaction(async (tx) => {
-    if (countedHabits) await tx.query("DELETE FROM rules WHERE user_id = $1 AND kind IN ('observed','inferred') AND signal LIKE 'habit:%'", [userId]);
+    await tx.query("DELETE FROM rules WHERE user_id = $1 AND kind IN ('observed','inferred') AND signal LIKE 'habit:%'", [userId]);
     if (readDocuments) for (const repo of repos) await tx.query("DELETE FROM rules WHERE user_id = $1 AND kind IN ('observed','inferred') AND starts_with(signal, $2)", [userId, `written:${repo}:`]);
     let saved = 0;
     for (const f of found) {

@@ -1,7 +1,5 @@
 import Link from "next/link";
 import { AddRuleForm, RuleRow } from "@/components/forms";
-import { boxReady } from "@/lib/learn/box";
-import { isOwner } from "@/lib/learn/learn";
 import { listProjects } from "@/lib/projects";
 import { CATEGORIES, listRules, type Category, type Rule } from "@/lib/rules";
 import { requireUser } from "@/lib/session";
@@ -12,7 +10,6 @@ const STANDING: Record<Rule["kind"], string> = { stated: "Your own words", obser
 export default async function Page() {
   const user = await requireUser();
   const [rules, projects] = await Promise.all([listRules(user.id), listProjects(user.id)]);
-  const box = boxReady() && (await isOwner(user.id));
   const names = new Map(projects.map((p) => [p.id, p.name]));
   return (
     <div className="space-y-8">
@@ -23,7 +20,6 @@ export default async function Page() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/profile/github" className="btn">Learn from GitHub</Link>
-          {box && <Link href="/profile/box" className="btn btn-quiet">Learn from Box</Link>}
         </div>
       </header>
       <AddRuleForm categories={Object.entries(CATEGORIES)} />

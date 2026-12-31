@@ -4,7 +4,7 @@ import { category, CATEGORIES, statement } from "../rules";
 import { fileUrl, type Snapshot } from "./github";
 import type { Found } from "./signals";
 
-export type Document = { source: Pick<Snapshot, "repo" | "sha">; path: string; text: string; /** Where the person can open it, when it is not on GitHub. */ link?: string };
+export type Document = { source: Pick<Snapshot, "repo" | "sha">; path: string; text: string };
 
 const DOCUMENT = /(^|\/)(AGENTS|CLAUDE|DESIGN|CONTRIBUTING|STYLE|STYLEGUIDE|BRAND|PRINCIPLES|CONVENTIONS|SKILL|BRAIN)\.md$|(^|\/)(principles|guidelines|conventions|design-knowledge|lessons)\/[^/]+\.md$|(^|\/)docs\/[^/]*(design|style|brand|principle|convention|decision)[^/]*\.md$|(^|\/)docs\/brand\/[^/]+\.md$/i;
 const MAX_EACH = 14_000;
@@ -77,7 +77,7 @@ export async function writtenRules(all: Document[], model: (request: Request) =>
       signal, category: kind.data, statement: text.data,
       kind: repos > 1 ? "observed" : "inferred",
       confidence: repos > 1 ? 0.8 : 0.6,
-      evidence: proof.map((p) => p.document.link ? { label: `Written in Box, ${p.document.path}, line ${p.line}`, url: p.document.link } : ({ label: `Written in ${p.document.source.repo.split("/")[1]}, ${p.document.path}, line ${p.line}`, url: fileUrl(p.document.source, p.document.path, p.line) })),
+      evidence: proof.map((p) => ({ label: `Written in ${p.document.source.repo.split("/")[1]}, ${p.document.path}, line ${p.line}`, url: fileUrl(p.document.source, p.document.path, p.line) })),
     }];
   });
   return { found, reply };
