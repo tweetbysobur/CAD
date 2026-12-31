@@ -17,8 +17,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl">{talk.project_id ? <Link href={`/projects/${talk.project_id}`} className="hover:underline">{talk.name}</Link> : "Workspace"}</h1>
-        <Link href="/workspace" className="btn btn-quiet">New conversation</Link>
+        <h1 className="text-xl">{talk.project_id ? <Link href={`/projects/${talk.project_id}`} className="hover:underline">{talk.name}</Link> : "Your request"}</h1>
+        <Link href="/overview" className="btn btn-quiet">Build something new</Link>
       </div>
       <Conversation key={id} id={id} initial={await transcript(user.id, id)} />
     </div>

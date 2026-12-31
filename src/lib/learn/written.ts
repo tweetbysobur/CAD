@@ -4,7 +4,7 @@ import { category, CATEGORIES, statement } from "../rules";
 import { fileUrl, type Snapshot } from "./github";
 import type { Found } from "./signals";
 
-export type Document = { source: Pick<Snapshot, "repo" | "sha">; path: string; text: string };
+export type Document = { source: Pick<Snapshot, "repo" | "sha">; path: string; text: string; /** Where the person can open it, when it is not on GitHub. */ link?: string };
 
 const DOCUMENT = /(^|\/)(AGENTS|CLAUDE|DESIGN|CONTRIBUTING|STYLE|STYLEGUIDE|BRAND|PRINCIPLES|CONVENTIONS)\.md$|(^|\/)(principles|guidelines|conventions)\/[^/]+\.md$|(^|\/)docs\/[^/]*(design|style|brand|principle|convention|decision)[^/]*\.md$|(^|\/)docs\/brand\/[^/]+\.md$/i;
 const MAX_EACH = 14_000;
@@ -16,7 +16,7 @@ export const documents = (s: Snapshot) =>
 
 const answer = z.object({ rules: z.array(z.object({ category: z.string(), statement: z.string(), quotes: z.array(z.object({ document: z.number().int(), text: z.string() })) })) });
 
-const ASK = `You read documents from one person's repositories and list the rules that show how this person likes to work on any project: tools, code, design taste, method, writing.
+const ASK = `You read documents one person keeps with their work and list the rules that show how this person likes to work on any project: tools, code, design taste, method, writing.
 
 Leave out:
 - facts about one product (its features, addresses, colours by hex value, names, chains, deadlines)
@@ -27,7 +27,7 @@ Leave out:
 For each rule give:
 - category: one of ${Object.entries(CATEGORIES).filter(([k]) => k !== "identity").map(([k, v]) => `${k} (${v})`).join(", ")}
 - statement: one short instruction in plain words, useful on a new project
-- quotes: one to three passages that show it, each copied exactly from a single line, 15 to 200 characters, with the document number. When documents of several repositories show the same rule, quote each.
+- quotes: one to three passages that show it, each copied exactly from a single line, 15 to 200 characters, with the document number. When several documents show the same rule, quote each.
 
 Give at most 20 rules, the most telling first. Merge rules that say the same. Answer with JSON only: {"rules":[{"category":"","statement":"","quotes":[{"document":1,"text":""}]}]}`;
 
@@ -77,7 +77,7 @@ export async function writtenRules(all: Document[], model: (request: Request) =>
       signal, category: kind.data, statement: text.data,
       kind: repos > 1 ? "observed" : "inferred",
       confidence: repos > 1 ? 0.8 : 0.6,
-      evidence: proof.map((p) => ({ label: `Written in ${p.document.source.repo.split("/")[1]}, ${p.document.path}, line ${p.line}`, url: fileUrl(p.document.source, p.document.path, p.line) })),
+      evidence: proof.map((p) => p.document.link ? { label: `Written in Box, ${p.document.path}, line ${p.line}`, url: p.document.link } : ({ label: `Written in ${p.document.source.repo.split("/")[1]}, ${p.document.path}, line ${p.line}`, url: fileUrl(p.document.source, p.document.path, p.line) })),
     }];
   });
   return { found, reply };

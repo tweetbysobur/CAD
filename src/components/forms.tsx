@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { addRuleAction, buildProjectAction, correctRuleAction, createProjectAction, keepRuleAction, learnAction, registerAction, removeRuleAction, signInAction, type FormState, shareAction } from "@/app/actions";
+import { addRuleAction, buildProjectAction, correctRuleAction, keepRuleAction, learnAction, learnFromBoxAction, registerAction, removeRuleAction, signInAction, type FormState, shareAction } from "@/app/actions";
 
 function Problem({ state }: { state: FormState }) {
   return <p role="alert" className="text-bad empty:hidden">{state.problem}</p>;
@@ -36,7 +36,7 @@ export function RegisterForm({ needsCode }: { needsCode: boolean }) {
       <Field label="Name" name="name" autoComplete="name" required maxLength={80} defaultValue={state.values?.name} />
       <Field label="Email" name="email" type="email" autoComplete="email" required defaultValue={state.values?.email} />
       <Field label="Password" name="password" type="password" autoComplete="new-password" required minLength={10} hint="At least 10 characters" />
-      {needsCode && <Field label="Invite code" name="code" autoComplete="off" required />}
+      {needsCode && <Field label="Invite code" name="code" autoComplete="off" required hint="CAD is open by invitation for now" />}
       <Problem state={state} />
       <button className="btn w-full" disabled={busy}>{busy ? "Creating your account" : "Create account"}</button>
       <p className="text-soft">Have an account? <Link href="/sign-in" className="text-mat-text underline">Sign in</Link></p>
@@ -131,24 +131,6 @@ export function LearnForm({ repos, username, most }: { repos: { name: string; ab
   );
 }
 
-export function ProjectForm() {
-  const [state, action, busy] = useActionState(createProjectAction, {});
-  return (
-    <form action={action} className="card space-y-4 p-5">
-      <Field label="Project name" name="name" required maxLength={80} defaultValue={state.values?.name} />
-      <label className="block space-y-1.5">
-        <span className="font-medium">What do you want to build?</span>
-        <textarea name="goal" className="field min-h-24" required minLength={3} maxLength={1000} defaultValue={state.values?.goal} />
-      </label>
-      <Problem state={state} />
-      <div className="flex flex-wrap gap-2">
-        <button className="btn" name="then" value="build" disabled={busy}>{busy ? "Starting" : "Build it"}</button>
-        <button className="btn btn-quiet" name="then" value="keep" disabled={busy}>Save for later</button>
-      </div>
-    </form>
-  );
-}
-
 export function BuildButton({ id, started = false }: { id: string; started?: boolean }) {
   const [state, action, busy] = useActionState(buildProjectAction, {});
   return (
@@ -172,6 +154,29 @@ export function ShareForm({ id, link }: { id: string; link?: string }) {
         <button className={link ? "btn btn-quiet" : "btn"} name="then" value={link ? "stop" : "share"} disabled={busy}>{busy ? "Working" : link ? "Stop sharing" : "Share this project"}</button>
       </div>
       <Problem state={state} />
+    </form>
+  );
+}
+
+export function BoxForm({ files, most }: { files: { id: string; name: string }[]; most: number }) {
+  const [state, action, busy] = useActionState(learnFromBoxAction, {});
+  const [chosen, setChosen] = useState(() => new Set<string>());
+  return (
+    <form action={action} className="space-y-4">
+      <ul className="card divide-y divide-line">
+        {files.map((f) => (
+          <li key={f.id}>
+            <label className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2 hover:bg-mat-pale sm:px-5">
+              <input type="checkbox" name="file" value={f.id} checked={chosen.has(f.id)} className="size-5 accent-mat"
+                onChange={(e) => setChosen((old) => { const next = new Set(old); if (e.target.checked) next.add(f.id); else next.delete(f.id); return next; })} />
+              <span className="min-w-0 flex-1 truncate font-medium">{f.name}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {chosen.size > most && <p className="text-bad">Choose up to {most}. You have {chosen.size}.</p>}
+      <Problem state={state} />
+      <button className="btn" disabled={busy || !chosen.size || chosen.size > most}>{busy ? "Starting" : chosen.size ? `Learn from ${chosen.size} ${chosen.size === 1 ? "document" : "documents"}` : "Choose documents"}</button>
     </form>
   );
 }

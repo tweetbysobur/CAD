@@ -1,55 +1,51 @@
 import Link from "next/link";
-import { MatScene } from "@/components/mascot";
+import { Conversation } from "@/components/conversation";
+import { Mascot } from "@/components/mascot";
 import { ProjectList } from "@/components/project-list";
-import { RunStatus } from "@/components/run-status";
-import { query } from "@/lib/db";
+import { one } from "@/lib/db";
 import { listProjects } from "@/lib/projects";
 import { listRules } from "@/lib/rules";
 import { requireUser } from "@/lib/session";
 
-export const metadata = { title: "Overview" };
+export const metadata = { title: "Build" };
 
 export default async function Page() {
   const user = await requireUser();
-  const [projects, rules, runs] = await Promise.all([
+  const [projects, rules, running] = await Promise.all([
     listProjects(user.id),
     listRules(user.id),
-    query<{ id: string; conversation_id: string; instruction: string; status: string; created_at: Date }>(
-      "SELECT id, conversation_id, instruction, status, created_at FROM runs WHERE user_id = $1 ORDER BY created_at DESC LIMIT 6", [user.id]),
+    one<{ conversation_id: string; instruction: string }>("SELECT conversation_id, instruction FROM runs WHERE user_id = $1 AND status = 'running' ORDER BY created_at DESC LIMIT 1", [user.id]),
   ]);
-  const working = runs.filter((r) => r.status === "running").length;
+  const learned = rules.length > 0;
   return (
-    <div className="space-y-10">
-      <section className="card overflow-hidden">
-        <MatScene className="h-44 w-full sm:h-56" />
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line p-5">
-          <div>
-            <h1>{working ? "CAD is working" : "What are we building?"}</h1>
-            <p className="text-soft">
-              {rules.length ? `CAD knows ${rules.length} ${rules.length === 1 ? "rule" : "rules"} about how you work.` : "CAD does not know how you work yet. Start with a few rules."}
-            </p>
-          </div>
-          <Link href={rules.length ? "/workspace" : "/profile"} className="btn">{rules.length ? "Open the workspace" : "Add your first rule"}</Link>
-        </div>
+    <div className="space-y-14">
+      {running && (
+        <Link href={`/workspace/${running.conversation_id}`} className="card flex items-end gap-4 px-5 pt-3 hover:bg-mat-pale">
+          <Mascot height={64} walking />
+          <span className="min-w-0 flex-1 self-center pb-3"><span className="block font-medium">CAD is working</span><span className="block truncate text-soft">{running.instruction}</span></span>
+          <span className="shrink-0 self-center pb-3 text-mat-text underline">Watch</span>
+        </Link>
+      )}
+      {!learned && (
+        <section className="space-y-4">
+          <h1>First, show CAD how you build</h1>
+          <p className="max-w-prose text-soft">CAD reads projects you have already made and turns your habits into rules. It then follows them in everything it builds for you.</p>
+          <div className="flex flex-wrap gap-2"><Link href="/profile/github" className="btn">Learn from my GitHub</Link><Link href="/profile" className="btn btn-quiet">Write rules myself</Link></div>
+        </section>
+      )}
+      <section className="space-y-4">
+        {learned ? <h1>What do you want to build?</h1> : <h2>Or build something right away</h2>}
+        <Conversation initial={[]} opens />
+        <p className="text-soft">{learned
+          ? <>CAD will plan it, write it, run it and check it in a browser, following <Link href="/profile" className="text-mat-text underline">{rules.length} {rules.length === 1 ? "rule" : "rules"} of yours</Link>.</>
+          : "It will work, but it will not look like something you made."}</p>
       </section>
-      <section className="space-y-3">
-        <h2>Recent work</h2>
-        {runs.length ? (
-          <ul className="card divide-y divide-line">
-            {runs.map((r) => (
-              <li key={r.id}>
-                <Link href={`/workspace/${r.conversation_id}`} className="flex items-center justify-between gap-4 p-4 hover:bg-mat-pale sm:px-5">
-                  <span className="truncate">{r.instruction}</span><RunStatus status={r.status} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="text-soft">Nothing yet. Your instructions to CAD will be listed here.</p>}
-      </section>
-      <section className="space-y-3">
-        <h2>Projects</h2>
-        <ProjectList projects={projects.slice(0, 5)} />
-      </section>
+      {projects.length > 0 && (
+        <section className="space-y-5">
+          <div className="flex items-baseline justify-between gap-4"><h2>Your projects</h2>{projects.length > 4 && <Link href="/projects" className="text-mat-text underline">See all {projects.length}</Link>}</div>
+          <ProjectList projects={projects.slice(0, 4)} />
+        </section>
+      )}
     </div>
   );
 }

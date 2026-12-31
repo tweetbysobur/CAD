@@ -19,10 +19,10 @@ export function Mark({ size = 32 }: { size?: number }) {
   );
 }
 
-function Shade({ id, size = 0.9 }: { id: string; size?: number }) {
+function Shade({ id }: { id: string }) {
   return (
     <pattern id={id} width="3.6" height="3.6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <circle cx="1.8" cy="1.8" r={size} fill={INK} />
+      <circle cx="1.8" cy="1.8" r={0.9} fill={INK} />
     </pattern>
   );
 }
@@ -65,47 +65,5 @@ export function Mascot({ height = 72, walking = false }: { height?: number; walk
       <defs><Shade id="cad-shade" /></defs>
       <Body id="cad-shade" />
     </svg>
-  );
-}
-
-// The desk runs on past both sides of the picture, so a wide frame shows more desk and never crops CAD.
-const LEFT = -640, RIGHT = 1200;
-const back = (x: number) => 214 - x * 0.0679;
-
-/** CAD on its cutting mat, drawing the arc it is standing on. */
-export function MatScene({ className }: { className?: string }) {
-  const ticks = Array.from({ length: (RIGHT - LEFT) / 20 }, (_, i) => LEFT + i * 20);
-  const line = { stroke: INK, strokeWidth: 2.4, strokeLinejoin: "round" as const };
-  return (
-    <div className={`overflow-hidden bg-[#e4f1eb] ${className ?? ""}`}>
-      <svg viewBox="0 0 560 300" preserveAspectRatio="xMidYMax meet" className="h-full w-full overflow-visible" role="img" aria-label="CAD, a walking drafting compass, draws an arc on a green cutting mat">
-        <defs><Shade id="scene-shade" /><Shade id="scene-light" size={0.55} /></defs>
-        <path d={`M${LEFT} 300V${back(LEFT)}L${RIGHT} ${back(RIGHT)}V300Z`} fill={GREEN} />
-        <path d={`M${LEFT} 300V290L${RIGHT} 210V300Z`} fill="url(#scene-shade)" opacity=".5" />
-        <path d={`M${LEFT} ${back(LEFT)} ${RIGHT} ${back(RIGHT)}`} stroke={INK} strokeWidth="2.4" />
-        {ticks.map((x) => <path key={x} d={`M${x} ${back(x).toFixed(1)}v${x % 100 === 0 ? 14 : 8}`} stroke={MINT} strokeWidth="1.6" />)}
-
-        {/* Behind CAD: a sheet and a set square. */}
-        <path d="M34 210V92l96-7v118Z" fill={PAPER} {...line} />
-        <path d="M50 116 112 111M50 132 112 127M50 148 90 145" stroke={GREEN} strokeWidth="4" strokeLinecap="round" />
-        <path d="M114 87 130 85V203L114 204.500Z" fill="url(#scene-light)" />
-        <path d="M404 188 V58 L520 180Z M428 164 V112 L475 161Z" fill={MINT} fillRule="evenodd" {...line} />
-        <path d="M404 58 520 180 500 181.500 404 82Z" fill="url(#scene-shade)" />
-
-        {/* Further along the desk, for wide frames: a plan on the left, rolled drawings on the right. */}
-        <path d="M-250 230V74L-60 60V217Z" fill={PAPER} {...line} />
-        <path d="M-232 208V92L-78 80V198ZM-160 86.500V152L-78 146M-232 157 -190 154M-160 180V203" fill="none" stroke={GREEN} strokeWidth="4" strokeLinejoin="round" />
-        <path d="M-78 61 -60 60V217L-78 218Z" fill="url(#scene-light)" />
-        <path d="M618 172 604 62 626 59 642 170Z" fill={PAPER} {...line} />
-        <path d="M650 170 652 40 676 40 676 168Z" fill={MINT} {...line} />
-        <path d="M684 168 708 74 730 79 710 166Z" fill={PAPER} {...line} />
-        <path d="M600 173V118L736 109V164Z" fill={GREEN} {...line} />
-        <path d="M704 111 736 109V164L704 166Z" fill="url(#scene-shade)" />
-
-        <path d="M346 266A120 30 0 1 1 330 234" fill="none" stroke={PAPER} strokeWidth="3.500" strokeLinecap="round" transform="translate(14 -2)" />
-        <path d="M232 256 372 240 330 268Z" fill={INK} opacity=".35" />
-        <g transform="translate(150 28) scale(1.220)"><Body id="scene-shade" /></g>
-      </svg>
-    </div>
   );
 }

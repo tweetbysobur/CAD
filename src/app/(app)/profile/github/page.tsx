@@ -44,7 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ u
         <section className="card space-y-2 p-5">
           <p className="font-medium">{learning.status === "done" ? `CAD found ${learning.found} new ${learning.found === 1 ? "rule" : "rules"} in ${learning.repos.length} ${learning.repos.length === 1 ? "repository" : "repositories"}.` : "The last reading failed."}</p>
           {learning.notes.map((n) => <p key={n} className="text-bad">{n}</p>)}
-          <Link href="/profile" className="btn">See your profile</Link>
+          <Link href="/profile" className="btn">See your rules</Link>
         </section>
       )}
       {(!owner || username) && (

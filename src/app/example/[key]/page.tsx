@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MatScene } from "@/components/mascot";
 import { Sources } from "@/components/reasons";
 import { RunStatus } from "@/components/run-status";
 import { sharedProject } from "@/lib/sharing";
@@ -27,12 +26,11 @@ export default async function Page({ params }: { params: Promise<{ key: string }
   );
   return (
     <>
-      <section className="bg-[#e4f1eb] text-[#111a16]">
-        <div className="mx-auto max-w-5xl px-4 pt-10 sm:px-8 sm:pt-14">
-          <h1 className="max-w-[18ch] text-[clamp(32px,5.4vw,60px)] leading-[1.02] tracking-[-0.035em]">One sentence in. An app built one person&rsquo;s way.</h1>
-          <p className="mt-5 max-w-[56ch] text-lg">CAD read the code this person had already written and learned how they build. Then they typed: <q className="font-semibold">{p.goal}</q></p>
+      <section className="border-b border-line bg-paper">
+        <div className="mx-auto grid max-w-5xl gap-x-14 gap-y-5 px-4 pt-10 pb-14 sm:px-8 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:items-end">
+          <h1 className="max-w-[16ch] text-[clamp(32px,4.4vw,48px)] leading-[1.08] tracking-[-0.035em]">One sentence in. An app built one person&rsquo;s way.</h1>
+          <p className="max-w-[48ch] text-lg text-soft">CAD read the code this person had already written and learned how they build. Then they typed: <q className="font-medium text-ink">{p.goal}</q></p>
         </div>
-        <MatScene className="mt-4 h-44 w-full sm:h-60" />
       </section>
       <div className="mx-auto max-w-5xl space-y-14 px-4 py-12 sm:px-8 sm:py-16">
         {p.pictures.length > 0 && (

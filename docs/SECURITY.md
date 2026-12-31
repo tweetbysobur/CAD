@@ -14,6 +14,7 @@
 - The first account is the owner. Create it before the address becomes public.
 - Commands run only in workspace Sprites. These hold no keys, belong to one person, and reach only the npm registry and Google Fonts.
 - The key that makes workspaces works only on Sprites named `build-`, allows five of them and expires after 30 days. It stays on CAD's own Sprite.
+- The connected Box account serves only the first account of this CAD. Nobody else can list or read it.
 - Workspace Sprites must never have a name that starts with `cad`. The connectors admit that prefix, and the GitHub one can write.
 
 ## Known limits

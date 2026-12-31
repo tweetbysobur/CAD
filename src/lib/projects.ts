@@ -1,9 +1,12 @@
 import { one, query, transaction } from "./db";
 
-export type Project = { id: string; name: string; goal: string; app_url: string | null; created_at: Date; total: number; done: number };
+export type Project = { id: string; name: string; goal: string; app_url: string | null; created_at: Date; total: number; done: number; pictured: Date | null; working: boolean };
 export type Task = { id: string; position: number; title: string; status: "todo" | "doing" | "done" | "failed"; note: string };
 
-const SELECT = `SELECT p.id, p.name, p.goal, p.app_url, p.created_at, count(t.id)::int AS total, (count(t.id) FILTER (WHERE t.status = 'done'))::int AS done
+const SELECT = `SELECT p.id, p.name, p.goal, p.app_url, p.created_at,
+  (SELECT taken_at FROM project_pictures x WHERE x.project_id = p.id AND x.screen = 'wide') AS pictured,
+  EXISTS (SELECT 1 FROM runs r JOIN conversations c ON c.id = r.conversation_id WHERE c.project_id = p.id AND r.status = 'running') AS working,
+  count(t.id)::int AS total, (count(t.id) FILTER (WHERE t.status = 'done'))::int AS done
   FROM projects p LEFT JOIN tasks t ON t.project_id = p.id`;
 
 export const listProjects = (userId: string) => query<Project>(`${SELECT} WHERE p.user_id = $1 GROUP BY p.id ORDER BY p.created_at DESC`, [userId]);

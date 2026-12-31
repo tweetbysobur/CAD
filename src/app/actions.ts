@@ -5,9 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { AuthError, credentials, register, registration, signIn } from "@/lib/auth";
 import { RunError, startRun } from "@/lib/agent/run";
-import { createProject, lastConversation } from "@/lib/projects";
+import { lastConversation } from "@/lib/projects";
 import { GitHubError } from "@/lib/learn/github";
-import { startLearning } from "@/lib/learn/learn";
+import { BoxError } from "@/lib/learn/box";
+import { startBoxLearning, startLearning } from "@/lib/learn/learn";
 import { category, correctRule, keepRule, removeRule, statement, stateRule } from "@/lib/rules";
 import { share, unshare } from "@/lib/sharing";
 import { requireUser, startSession, stopSession } from "@/lib/session";
@@ -31,7 +32,7 @@ export const signInAction = async (_: FormState, form: FormData) => enter(form, 
 
 export async function signOutAction() {
   await stopSession();
-  redirect("/sign-in");
+  redirect("/");
 }
 
 export async function themeAction(form: FormData) {
@@ -80,16 +81,15 @@ export async function learnAction(_: FormState, form: FormData): Promise<FormSta
   redirect("/profile/github");
 }
 
-export async function createProjectAction(_: FormState, form: FormData): Promise<FormState> {
+export async function learnFromBoxAction(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
-  const input = z.object({
-    name: z.string().trim().min(1, "Give the project a name.").max(80),
-    goal: z.string().trim().min(3, "Say what you want to build.").max(1000),
-  }).safeParse(text(form));
-  if (!input.success) return { problem: problemOf(input.error), values: text(form) };
-  const { id } = await createProject(user.id, input.data.name, input.data.goal);
-  if (form.get("then") === "keep") redirect(`/projects/${id}`);
-  return await build(user.id, id);
+  try {
+    await startBoxLearning(user.id, form.getAll("file").map(String));
+  } catch (error) {
+    if (error instanceof BoxError) return { problem: error.message };
+    throw error;
+  }
+  redirect("/profile/box");
 }
 
 async function build(userId: string, projectId: string): Promise<never> {

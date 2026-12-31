@@ -1,15 +1,20 @@
 import Link from "next/link";
 import type { Project } from "@/lib/projects";
+import { RunStatus } from "./run-status";
+
+const stage = (p: Project) => p.working ? "running" : p.total && p.done === p.total ? "done" : p.total ? `${p.done} of ${p.total} steps done` : "Not built yet";
 
 export function ProjectList({ projects }: { projects: Project[] }) {
-  if (!projects.length) return <p className="text-soft">No projects yet. Tell CAD what to build, or <Link href="/projects" className="text-mat-text underline">create one yourself</Link>.</p>;
   return (
-    <ul className="card divide-y divide-line">
+    <ul className="grid gap-x-5 gap-y-8 sm:grid-cols-2">
       {projects.map((p) => (
-        <li key={p.id}>
-          <Link href={`/projects/${p.id}`} className="flex items-center justify-between gap-4 p-4 hover:bg-mat-pale sm:px-5">
-            <span className="min-w-0"><span className="block font-medium">{p.name}</span><span className="block truncate text-soft">{p.goal}</span></span>
-            <span className="shrink-0 text-sm text-soft tabular-nums">{p.total ? `${p.done} of ${p.total} done` : "No plan yet"}</span>
+        <li key={p.id} className="min-w-0">
+          <Link href={`/projects/${p.id}`} className="group block space-y-3">
+            {p.pictured
+              ? <img src={`/api/pictures/${p.id}/wide?at=${new Date(p.pictured).getTime()}`} alt="" width={1280} height={800} className="aspect-video h-auto w-full rounded-[10px] border object-cover object-top border-line group-hover:border-mat-text" />
+              // No picture yet, so the request itself stands in its place.
+              : <span className="flex aspect-video w-full items-center overflow-hidden rounded-[10px] border border-line bg-paper p-5 text-lg leading-snug group-hover:border-mat-text sm:p-6"><span className="line-clamp-4">{p.goal}</span></span>}
+            <span className="flex items-baseline justify-between gap-4"><span className="min-w-0 truncate font-medium">{p.name}</span><RunStatus status={stage(p)} /></span>
           </Link>
         </li>
       ))}

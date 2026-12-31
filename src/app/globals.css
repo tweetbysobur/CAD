@@ -56,6 +56,8 @@
   .btn-text:hover { background: var(--mat-pale); }
   .field { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--edge); background: var(--paper); padding: 9px 12px; font-size: 16px; }
   .card { border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+  ul.card, ol.card { overflow: hidden; }
+  ul.card :focus-visible { outline-offset: -2px; }
   .prose > * + * { margin-top: 0.75em; }
   .prose ul { list-style: disc; padding-left: 1.3em; }
   .prose ol { list-style: decimal; padding-left: 1.5em; }
@@ -71,6 +73,20 @@
 .walk .leg-a { animation: step 900ms cubic-bezier(0.77, 0, 0.175, 1) infinite alternate; }
 .walk .leg-b { animation: step 900ms cubic-bezier(0.77, 0, 0.175, 1) infinite alternate-reverse; }
 @keyframes step { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+
+/* CAD walks across once and draws the line that joins the three sheets. */
+.trace { container-type: inline-size; }
+.track { position: relative; height: 92px; }
+.drawn { position: absolute; left: 0; right: 12px; bottom: 0; height: 2.5px; border-radius: 2px; background: var(--mat-text); transform-origin: left; animation: draw 1900ms cubic-bezier(0.45, 0, 0.3, 1) both; }
+.walker { position: absolute; left: 0; bottom: 0; transform: translateX(calc(100cqw - 67px)); animation: walk-over 1900ms cubic-bezier(0.45, 0, 0.3, 1) both; }
+.walker .walk .leg-a, .walker .walk .leg-b { animation-duration: 240ms; animation-iteration-count: 8; }
+.hit { background: var(--mat-pale); }
+.hit-text { background: var(--mat-pale); font-weight: 550; box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 1px 2px; }
+.sheet .hit, .sheet .hit-text { animation: found 400ms ease-out var(--at) backwards; }
+@keyframes draw { from { transform: scaleX(0); } }
+@keyframes walk-over { from { transform: translateX(-10px); } }
+@keyframes found { from { background-color: transparent; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

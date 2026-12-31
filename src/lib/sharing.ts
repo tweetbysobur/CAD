@@ -29,7 +29,7 @@ const find = async (key: string) => (KEY.test(key) ? one<Shared>("SELECT id, use
 /** Names and links only what is public. Commits and files of other repositories stay unnamed. */
 const cleaned = (rules: Reason[], open: string[]): Reason[] => rules.map((r) => {
   const known = r.evidence.filter((e) => open.includes(repoOf(e) ?? ""));
-  return { statement: r.statement, evidence: known.length ? known : [{ label: r.evidence.some((e) => e.url) ? "From a private project" : "Said by the person" }] };
+  return { statement: r.statement, evidence: known.length ? known : [{ label: r.evidence.some((e) => e.url) ? r.evidence.some((e) => e.url?.startsWith("https://app.box.com/")) ? "From a private document" : "From a private project" : "Said by the person" }] };
 });
 
 export async function sharedProject(key: string) {

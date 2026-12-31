@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import { apply, type Turn } from "@/lib/turn";
@@ -7,7 +8,8 @@ import { Mascot } from "./mascot";
 
 const EVENTS = ["rules", "text", "retry", "tool_start", "tool_end", "end"];
 
-export function Conversation({ id, initial, projectId }: { id?: string; initial: Turn[]; projectId?: string }) {
+export function Conversation({ id, initial, projectId, opens = false }: { id?: string; initial: Turn[]; projectId?: string; /** Go to the conversation's own page once it starts. */ opens?: boolean }) {
+  const router = useRouter();
   const [turns, setTurns] = useState(initial);
   const [conversationId, setConversationId] = useState(id);
   const [text, setText] = useState("");
@@ -47,6 +49,7 @@ export function Conversation({ id, initial, projectId }: { id?: string; initial:
       const response = await fetch("/api/runs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ instruction, conversationId, projectId: conversationId ? undefined : projectId }) });
       const reply = await response.json();
       if (!response.ok) return setProblem(reply.problem);
+      if (opens) return router.push(`/workspace/${reply.conversationId}`);
       setText("");
       setConversationId(reply.conversationId);
       setTurns((all) => [...all, { id: reply.id, instruction, status: "running", error: null, rules: [], parts: [] }]);
@@ -62,19 +65,19 @@ export function Conversation({ id, initial, projectId }: { id?: string; initial:
   return (
     <div className="space-y-10">
       {turns.map((t) => <TurnView key={t.id} turn={t} />)}
-      <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="card sticky bottom-[max(16px,env(safe-area-inset-bottom))] space-y-2 p-3">
-        <label htmlFor="instruction" className="sr-only">Tell CAD what to do</label>
-        <textarea id="instruction" rows={turns.length ? 2 : 4} maxLength={8000} value={text} onChange={(e) => setText(e.target.value)}
+      <form onSubmit={(e) => { e.preventDefault(); void send(); }} className={`card space-y-2 border-edge p-3 focus-within:border-mat-text ${opens ? "" : "sticky bottom-[max(16px,env(safe-area-inset-bottom))]"}`}>
+        <label htmlFor="instruction" className="sr-only">{opens ? "What do you want to build?" : "Tell CAD what to do"}</label>
+        <textarea id="instruction" rows={turns.length ? 2 : 3} maxLength={8000} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); void send(); } }}
-          placeholder="Tell CAD what to do" className="w-full resize-none bg-transparent px-2 py-1 text-base outline-none" />
+          placeholder={opens ? "Describe your app in a sentence" : "Tell CAD what to do"} className="w-full resize-none bg-transparent px-2 py-1 text-base outline-none" />
         <div className="flex items-center justify-between gap-3">
           <p role="alert" className="min-w-0 px-2 text-sm text-bad">{problem}</p>
           {following
             ? <button key="stop" type="button" className="btn btn-quiet" onClick={() => void fetch(`/api/runs/${following}/stop`, { method: "POST" })}>Stop</button>
-              : <button key="send" className="btn" disabled={!text.trim() || sending}>Send</button>}
+              : <button key="send" className="btn" disabled={!text.trim() || sending}>{opens ? (sending ? "Starting" : "Build it") : "Send"}</button>}
         </div>
       </form>
-      <div ref={foot} />
+      {!opens && <div ref={foot} />}
     </div>
   );
 }
