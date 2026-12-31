@@ -47,7 +47,7 @@ export function RegisterForm({ needsCode }: { needsCode: boolean }) {
 export function AddRuleForm({ categories }: { categories: [string, string][] }) {
   const [state, action, busy] = useActionState(addRuleAction, {});
   return (
-    <form action={action} className="grid gap-4 rounded-[16px] bg-desk p-4 sm:grid-cols-[180px_1fr_auto] sm:items-end sm:p-5">
+    <form action={action} className="grid gap-4 px-5 pt-1 pb-5 sm:grid-cols-[180px_1fr_auto] sm:items-end">
       <label className="block space-y-1.5">
         <span className="font-medium">About</span>
         <select name="category" className="field" defaultValue={state.values?.category ?? "code"}>
@@ -68,9 +68,10 @@ export function RuleRow({ rule }: { rule: { id: string; statement: string; stand
     if (!next.problem) setEditing(false);
     return next;
   }, {});
+  const first = rule.evidence[0];
   if (editing) {
     return (
-      <li className="py-4">
+      <li className="settle py-5">
         <form action={action} className="space-y-3">
           <input type="hidden" name="id" value={rule.id} />
           <Field label="Correct this rule" name="statement" defaultValue={rule.statement} required minLength={3} maxLength={400} autoFocus />
@@ -84,14 +85,16 @@ export function RuleRow({ rule }: { rule: { id: string; statement: string; stand
     );
   }
   return (
-    <li className="grid items-start gap-x-6 gap-y-1 px-1 py-4 sm:px-4 md:grid-cols-[1fr_auto]">
+    <li className="grid items-start gap-x-6 gap-y-1 py-5 md:grid-cols-[1fr_auto]">
       <div className="min-w-0">
-        <p className="text-base leading-snug font-medium wrap-anywhere">{rule.statement}</p>
-        <p className="text-sm text-soft">{rule.standing}. {rule.evidence[0]?.label}{rule.evidence[0]?.url && <>. <Proof {...rule.evidence[0]} /></>}</p>
+        <p className="mb-1 text-[17px] leading-snug font-medium tracking-[-0.01em] text-pretty wrap-anywhere">{rule.statement}</p>
+        <div className="flex flex-wrap items-baseline gap-x-2 text-[15px] text-soft">
+          {rule.standing && <span>{rule.standing}{first ? "." : ""}</span>}{first && <Proof {...first} />}
+        </div>
         {rule.evidence.length > 1 && (
-          <details className="mt-1 text-sm">
-            <summary className="w-fit text-mat-text">See where this comes from</summary>
-            <ul className="mt-1.5 list-disc space-y-1 pl-5 wrap-anywhere text-soft">{rule.evidence.slice(rule.evidence[0]?.url ? 0 : 1).map((e, i) => <li key={i}>{e.url ? <a href={e.url} target="_blank" rel="noreferrer" className="text-mat-text underline">{e.label}</a> : e.label}</li>)}</ul>
+          <details className="answer mt-1 text-[15px]">
+            <summary className="more">{rule.evidence.length - 1} more {rule.evidence.length === 2 ? "place" : "places"}</summary>
+            <ul className="space-y-1 py-1.5 wrap-anywhere text-soft">{rule.evidence.slice(1).map((e, i) => <li key={i}><Proof {...e} /></li>)}</ul>
           </details>
         )}
       </div>
@@ -104,7 +107,7 @@ export function RuleRow({ rule }: { rule: { id: string; statement: string; stand
   );
 }
 
-const Proof = ({ url }: { label: string; url?: string }) => <a href={url} target="_blank" rel="noreferrer" className="text-mat-text underline">Open it</a>;
+const Proof = ({ label, url }: { label: string; url?: string }) => url ? <a href={url} target="_blank" rel="noreferrer" className="text-mat-text underline decoration-line underline-offset-4 transition-colors duration-150 hover:decoration-mat wrap-anywhere">{label}</a> : <span>{label}</span>;
 
 export function LearnForm({ repos, username, most }: { repos: { name: string; about: string; chosen: boolean }[]; username?: string; most: number }) {
   const [state, action, busy] = useActionState(learnAction, {});
@@ -131,12 +134,12 @@ export function LearnForm({ repos, username, most }: { repos: { name: string; ab
   );
 }
 
-export function BuildButton({ id, started = false }: { id: string; started?: boolean }) {
+export function BuildButton({ id, started = false, quiet = false }: { id: string; started?: boolean; quiet?: boolean }) {
   const [state, action, busy] = useActionState(buildProjectAction, {});
   return (
     <form action={action}>
       <input type="hidden" name="id" value={id} />
-      <button className="btn" disabled={busy}>{busy ? "Starting" : started ? "Finish the build" : "Build it"}</button>
+      <button className={quiet ? "btn btn-quiet" : "btn"} disabled={busy}>{busy ? "Starting" : started ? "Finish the build" : "Build it"}</button>
       <Problem state={state} />
     </form>
   );

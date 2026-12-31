@@ -36,12 +36,17 @@ export function Street({ crop, built, walking, align = "xMidYMax", first = false
     <>
       <picture>
         <source media="(max-width: 767px)" srcSet="/street-tall.webp" />
-        <img src="/street-wide.webp" alt="" width={views.wide.width} height={views.wide.height} fetchPriority={first ? "high" : undefined} loading={first ? "eager" : "lazy"} className="absolute inset-0 size-full object-cover object-bottom" />
+        <img src="/street-wide.webp" alt="" width={views.wide.width} height={views.wide.height} fetchPriority={first ? "high" : undefined} loading={first ? "eager" : "lazy"} className={`absolute inset-0 size-full object-cover ${align === "xMaxYMax" ? "object-bottom md:object-right-bottom" : "object-bottom"}`} />
       </picture>
-      <div className="md:hidden"><Scene view="tall" built={built} walking={walking} align={align} picture={false} /></div>
+      <div className="md:hidden"><Scene view="tall" built={built} walking={walking} align="xMidYMax" picture={false} /></div>
       <div className="max-md:hidden"><Scene view="wide" built={built} walking={walking} align={align} picture={false} /></div>
     </>
   );
 }
 /** The plot for the next house, close up. */
 export const PLOT = "1088 631 1157 653";
+
+/** One house of the street, with nobody in front of it. */
+export const House = ({ crop }: { crop: string }) => (
+  <svg viewBox={crop} preserveAspectRatio="xMidYMax slice" className="absolute inset-0 size-full" aria-hidden="true"><image href="/street-wide.webp" width={views.wide.width} height={views.wide.height} /></svg>
+);

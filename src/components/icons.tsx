@@ -8,6 +8,7 @@ const PATHS = {
   plus: "M5 12h14M12 5v14",
   picture: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM21 15l-3.100-3.100a2 2 0 0 0-2.800 0L6 21",
   close: "M18 6 6 18M6 6l12 12",
+  tick: "M5 12.500 10 17.500 19.500 7",
   open: "M7 17 17 7M8 7h9v9",
 };
 export const Icon = ({ name, size = 20, className }: { name: keyof typeof PATHS; size?: number; className?: string }) => (

@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ u
       <div className="space-y-6">
         <Refresh />
         <h1>CAD is learning how you work</h1>
-        <div className="plot flex min-h-96 items-start p-4 sm:p-6" role="status"><div className="absolute inset-0 -z-10"><Street crop="388 379 1773 933" built={0} walking /></div><div className="on sheet px-5 py-3"><p className="text-lg font-semibold tracking-[-0.02em]">{learning.step || "Starting"}</p><p className="text-soft">You can close this page.</p></div></div>
+        <div className="plot flex min-h-96 items-start rounded-[24px] p-4 sm:p-6" role="status"><div className="absolute inset-0 -z-10"><Street crop="388 379 1773 933" built={0} walking /></div><div className="on sheet px-5 py-3"><p className="text-lg font-semibold tracking-[-0.02em]">{learning.step || "Starting"}</p><p className="text-soft">You can close this page.</p></div></div>
       </div>
     );
   }

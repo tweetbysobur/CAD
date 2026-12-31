@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Conversation } from "@/components/conversation";
 import { Icon } from "@/components/icons";
+import { Same } from "@/components/moves";
 import { Street } from "@/components/street";
 import { one } from "@/lib/db";
 import { getProject, listTasks } from "@/lib/projects";
@@ -25,10 +26,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         {project && <Link href={`/projects/${project.id}`} className="btn btn-quiet">See the project</Link>}
       </div>
       <Conversation key={id} id={id} initial={await transcript(user.id, id)} plan={tasks.map((t) => ({ title: t.title, status: t.status }))} result={project?.app_url && (
-        <section aria-label="Your app" className="plot px-4 pt-4 sm:px-10 sm:pt-6">
+        <section aria-label="Your app" className="plot rounded-[24px] px-4 pt-4 sm:px-10 sm:pt-6">
           <div className="absolute inset-0 -z-10"><Street crop="388 472 1773 840" built={1} align="xMidYMid" /></div>
-          <div className="on flex flex-wrap items-center justify-between gap-3 pb-4 sm:pb-6"><p className="text-xl font-semibold tracking-[-0.03em]">{last?.status === "done" ? "It is ready" : "It runs, but it is not finished"}</p><a href={project.app_url} target="_blank" rel="noreferrer" className="btn">Open the app <Icon name="open" size={18} /></a></div>
-          {project.pictured && <img src={`/api/pictures/${project.id}/wide?at=${project.pictured.getTime()}`} alt={`${project.name} on a wide screen`} width={1280} height={800} className="sheet on aspect-[16/9] h-auto w-full rounded-b-none object-cover object-top" />}
+          <div className="on flex flex-wrap items-center justify-between gap-3 pb-4 sm:pb-6"><p className="text-[clamp(24px,3vw,34px)] leading-tight font-semibold tracking-[-0.045em]">{last?.status === "done" ? "It is ready" : "It runs, but it is not finished"}</p><a href={project.app_url} target="_blank" rel="noreferrer" className="btn">Open the app <Icon name="open" size={18} /></a></div>
+          {project.pictured && <Same name={`app-${project.id}`}><img src={`/api/pictures/${project.id}/wide?at=${project.pictured.getTime()}`} alt={`${project.name} on a wide screen`} width={1280} height={800} className="sheet on aspect-[16/9] h-auto w-full rounded-b-none object-cover object-top" /></Same>}
         </section>
       )} />
     </div>

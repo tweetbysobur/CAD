@@ -15,6 +15,8 @@
   --mat-text: #0b6b4f;
   --mat-pale: #e2f1ea;
   --bad: #a8261b;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 @theme inline {
@@ -34,20 +36,20 @@
 }
 
 @layer base {
-  html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+  html { scroll-behavior: smooth; background: var(--paper); -webkit-text-size-adjust: 100%; }
   body { background: var(--paper); color: var(--ink); font-size: 15px; line-height: 1.55; }
   h1, h2, h3 { font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; text-wrap: balance; }
-  h1 { font-size: 32px; }
-  h2 { font-size: 21px; }
+  h1 { font-size: clamp(32px, 3.6vw, 44px); letter-spacing: -0.05em; line-height: 1.04; }
+  h2 { font-size: 24px; letter-spacing: -0.04em; }
   :focus-visible { outline: 2px solid var(--mat-text); outline-offset: 2px; }
   button, summary { cursor: pointer; }
   ::selection { background: var(--mat); color: #fff; }
 }
 
 @layer components {
-  .btn { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; padding: 0 18px; font-weight: 550; background: var(--mat); color: #fff; transition: background-color 150ms, transform 150ms; }
+  .btn { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; padding: 0 18px; font-weight: 550; background: var(--mat); color: #fff; transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease-out); }
   .btn:hover { background: var(--mat-press); }
-  .btn:active { transform: scale(0.98); }
+  .btn:active { transform: scale(0.97); }
   .btn:disabled { opacity: 0.55; cursor: default; }
   .btn-quiet { background: transparent; color: var(--ink); border: 1px solid var(--edge); }
   .btn-quiet:hover { background: var(--mat-pale); }
@@ -61,13 +63,21 @@
   .plot > .on { position: relative; }
   /* Paper on the street. */
   .sheet { border-radius: 16px; background: #fff; box-shadow: 0 1px 2px rgb(8 60 44 / 0.12), 0 16px 40px -20px rgb(8 60 44 / 0.45); }
-  /* A list is lines. Its head is solid green, and carries the count. */
+  /* A list is lines. */
   .rows > li { border-top: 1px solid var(--line); }
   .rows > li:last-child { border-bottom: 1px solid var(--line); }
   .rows :focus-visible { outline-offset: -2px; }
-  .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; border-radius: 10px; background: var(--mat); padding: 8px 16px; color: #fff; }
-  .head :is(h2, h3) { font-size: 16px; letter-spacing: -0.01em; }
-  .head + .rows > li:first-child { border-top: 0; }
+  /* A line that opens to more. */
+  .more { display: flex; width: fit-content; min-height: 32px; align-items: center; gap: 8px; list-style: none; color: var(--mat-text); font-weight: 500; }
+  .more::-webkit-details-marker { display: none; }
+  .more::after { content: ""; width: 7px; height: 7px; margin-top: -3px; border: solid currentColor; border-width: 0 1.75px 1.75px 0; transform: rotate(45deg); transition: transform 200ms var(--ease-out); }
+  details[open] > .more::after { margin-top: 3px; transform: rotate(225deg); }
+  /* A picture in a paper frame. The inner corner follows the outer one. */
+  .card { border-radius: 22px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 14px 30px -24px rgb(8 60 44 / 0.5); transition: box-shadow 200ms ease; }
+  .card:active { box-shadow: 0 0 0 2px var(--mat); }
+  @media (hover: hover) and (pointer: fine) { .card:hover { box-shadow: 0 0 0 1.5px var(--mat), 0 14px 30px -24px rgb(8 60 44 / 0.5); } }
+  /* Something new in the same place, such as the next tab. */
+  .settle { animation: arrive-page 220ms var(--ease-out); }
   .prose > * + * { margin-top: 0.75em; }
   .prose ul { list-style: disc; padding-left: 1.3em; }
   .prose ol { list-style: decimal; padding-left: 1.5em; }
@@ -93,10 +103,51 @@
 @keyframes raise { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
 @keyframes sketch { to { transform: rotate(-5deg); } }
 
-/* The tour: a step list on a line, and the real screen on the street. */
-.tour [aria-pressed] { transition: border-color 200ms, color 200ms; }
-.shot { transition: opacity 260ms ease; }
+/* The house follows the scroll, so nothing may lag behind it. */
+.scrub .next { transition: none; }
+.scrub .drawing path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+
+/* Panels in one place. The old one leaves the way the new one came. */
+.panel { visibility: hidden; opacity: 0; transform: translateY(14px); transition: opacity 180ms ease, transform 180ms var(--ease-out), visibility 0s 180ms; }
+.panel.past { transform: translateY(-14px); }
+.panel.here { visibility: visible; opacity: 1; transform: none; transition: opacity 280ms ease 90ms, transform 320ms var(--ease-out) 90ms, visibility 0s; }
+
+/* The first words arrive one line after the other. */
+.arrive { animation: arrive 700ms var(--ease-out) var(--at, 0ms) backwards; }
+@keyframes arrive { from { opacity: 0; transform: translateY(22px); } }
+
+/* Things that come into view as the page scrolls. Without support they simply stand there. */
+@supports (animation-timeline: view()) {
+  .rise { animation: arrive linear backwards; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+  .fill { view-timeline: --words; }
+  .fill span { animation: ink linear both; animation-timeline: --words; animation-range: cover calc(18% + var(--i) * 1.35%) cover calc(26% + var(--i) * 1.35%); }
+  .tick path { stroke-dasharray: 1; animation: draw linear both; animation-timeline: view(); animation-range: entry 80% cover 32%; }
+}
+@keyframes ink { from { color: #c3d3cb; } to { color: var(--ink); } }
+
+/* An answer opens to its own height. */
+.answer { interpolate-size: allow-keywords; }
+.answer::details-content { height: 0; overflow: clip; opacity: 0; transition: height 240ms var(--ease-out), opacity 200ms ease, content-visibility 240ms allow-discrete; }
+.answer[open]::details-content { height: auto; opacity: 1; }
+
+/* Going from page to page. A picture on both pages travels, the rest gives way. */
+::view-transition-group(*) { animation-timing-function: var(--ease-move); }
+::view-transition-old(.page-out) { animation: leave 110ms ease both; }
+::view-transition-new(.page-in) { animation: arrive-page 260ms var(--ease-out) 60ms both; }
+::view-transition-group(.same) { animation-duration: 420ms; z-index: 2; }
+::view-transition-group(.place) { animation-duration: 560ms; }
+::view-transition-image-pair(.same) { overflow: clip; border-radius: 16px; }
+::view-transition-image-pair(.place) { overflow: clip; border-radius: 28px; }
+::view-transition-old(.same), ::view-transition-new(.same), ::view-transition-old(.place), ::view-transition-new(.place) { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+::view-transition-old(.place), ::view-transition-new(.place) { object-position: bottom; }
+/* Both pages show the same picture, so there is nothing to fade. */
+::view-transition-old(.same) { display: none; }
+::view-transition-new(.same) { animation: none; }
+@keyframes leave { to { opacity: 0; } }
+@keyframes arrive-page { from { opacity: 0; transform: translateY(10px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  html { scroll-behavior: auto; }
+  *, *::before, *::after, ::details-content { animation: none !important; transition: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

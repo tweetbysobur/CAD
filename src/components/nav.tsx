@@ -10,13 +10,15 @@ const LINKS = [["/overview", "Build", "build"], ["/projects", "Projects", "proje
 
 function Panel({ name }: { name: string }) {
   const path = usePathname();
+  const at = LINKS.findIndex(([href]) => path === href || path.startsWith(`${href}/`) || (href === "/overview" && path.startsWith("/workspace")));
   return (
     <div className="flex h-full flex-col gap-6 bg-desk p-3 pt-[max(16px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))]">
       <Link href="/" className="flex min-h-11 items-center gap-2.5 px-2 text-lg font-semibold tracking-[-0.02em]"><Mark size={30} /> CAD</Link>
-      <nav aria-label="Main" className="space-y-1">
-        {LINKS.map(([href, label, icon]) => {
-          const here = path === href || path.startsWith(`${href}/`) || (href === "/overview" && path.startsWith("/workspace"));
-          return <Link key={href} href={href} aria-current={here ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-[10px] px-3 font-medium ${here ? "bg-mat text-white" : "text-ink hover:bg-mat-pale"}`}><Icon name={icon} className={here ? "" : "text-mat-text"} />{label}</Link>;
+      <nav aria-label="Main" className="relative space-y-1">
+        {at >= 0 && <span aria-hidden="true" className="absolute inset-x-0 top-0 h-11 rounded-[12px] bg-mat transition-transform duration-250 ease-[var(--ease-move)]" style={{ transform: `translateY(${at * 48}px)` }} />}
+        {LINKS.map(([href, label, icon], i) => {
+          const here = i === at;
+          return <Link key={href} href={href} aria-current={here ? "page" : undefined} className={`relative flex h-11 items-center gap-3 rounded-[12px] px-3 font-medium transition-colors duration-200 ${here ? "text-white" : "text-ink hover:text-mat-text"}`}><Icon name={icon} className={here ? "" : "text-edge"} />{label}</Link>;
         })}
       </nav>
       <form action={signOutAction} className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3 pl-3">

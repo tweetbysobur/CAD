@@ -4,174 +4,107 @@
 
 # CAD
 
-**CAD is a personal AI agent that learns how you build from the projects you have already made, then builds the next one the same way.**
+**CAD is a helper that writes apps the way you write them.** It looks at the projects you have already made, learns how you like things, and builds the next one your way. You never start from scratch.
 
 Your workflow. Your way of building.
 
-**In plain words:** you show CAD some of your repositories. It turns your habits into short rules that you can read and correct. Then you type one sentence. CAD opens your closest projects to see how you did it, writes the new one, tests it, and gives you a running app.
-
 - **Website:** https://cad-b747v.sprites.app
-- **How it works inside:** [architecture](docs/ARCHITECTURE.md)
-- **Why we built it this way:** [decisions](docs/DECISIONS.md)
+- **Built for:** [Fly.io Hack-mas](https://fly.io/hackmas) 2026, on Sprites, with Sprites connectors
 - **Talk to us:** [X](https://x.com/tweetbysobur), [Telegram](https://t.me/tweetbysobur) or [email](mailto:tweetbysobur@gmail.com)
 
-> Built for Fly.io Hack-mas 2026, on Sprites with Sprites connectors. All code here was written during the event. The website still runs the version before this one. Open sign-up comes with the next release.
+> The website still runs an older version. What you read here is the code in this repository.
 
-**On this page**
+## Explain it like I am seven
 
-1. [Who CAD is for](#who-cad-is-for)
-2. [The problem](#the-problem)
-3. [How CAD solves it](#how-cad-solves-it)
-4. [A real example](#a-real-example)
-5. [Our guiding principles](#our-guiding-principles)
-6. [How to use it](#how-to-use-it)
-7. [How we use Sprites and connectors](#how-we-use-sprites-and-connectors)
-8. [Privacy and safety](#privacy-and-safety)
-9. [Good to know](#good-to-know)
-10. [For developers](#for-developers)
-11. [Contact](#contact)
+Imagine you love building houses with blocks. All your houses have a green roof and a round window, because you like them that way.
 
-## Who CAD is for
+Now you want a new house. You ask a helper. A normal helper builds a house, but the roof is red and there is no round window. It does not know you.
 
-**CAD is for people who build one project after another on their own.** You have a few finished projects on GitHub. They have a look and a way of working that is yours. You want the next one to have it too, without explaining it again.
+**CAD walks down your street first.** It looks at every house you made. It says: "Ah, green roof. Round window. Got it." Then it builds the new house, and it looks like yours.
 
-| You are | What CAD does for you |
-| --- | --- |
-| **A solo builder** with many ideas | Starts the next one with your stack, your structure and your look already in place |
-| **A hackathon builder** | Gives you a tested first version while you work on the idea and the demo |
-| **A freelancer** | Starts each client project the way you made your best one |
-| **A designer who codes** | Studies your real screens, so new work carries your taste |
+The houses are your apps. The helper is a computer program that can write code. That is CAD.
 
-**CAD is not for you yet** if you have no finished project to show it, or if you want an agent to work inside a large existing codebase. CAD starts new projects.
+## How it works
 
-## The problem
-
-AI tools can write code. They do not know you.
-
-| The usual way | The problem |
-| --- | --- |
-| Explain your stack, names and taste in every chat | You write the same page again and again |
-| Keep a long rules file | You have to notice your own habits first, and nobody checks that the rules were followed |
-| Take what comes out | It works, and it looks like everyone else's |
-| Fix it by hand | You spend the time you wanted to save |
-
-## How CAD solves it
-
-### 1. It learns from proof
-
-CAD reads the repositories you choose. A habit counts only when at least two projects show it. A written rule counts only when CAD finds the exact words in your file. Keep, correct or remove any of them.
-
-<img src=".github/images/rules.jpg" width="100%" alt="Three rules on the rules page: install packages with npm, build web apps with Next.js, write web and server code in TypeScript. Each says in how many repositories it was seen, with buttons to keep, correct or remove it.">
-
-### 2. You say what you want
-
-One sentence is enough. You can add up to four pictures of what you have in mind.
-
-<img src=".github/images/build.jpg" width="100%" alt="The build page: What do you want to build? The box holds a picture of a barber shop and the sentence: A booking app for a barber shop that feels like this. An outline of the next house waits on the street.">
-
-The street is your work. Each house stands for a project you have made. The compass draws the outline of the next one, and it rises as CAD finishes real steps.
-
-### 3. It opens your real work, then builds
-
-A rule cannot say how your front page is put together. So before it designs, CAD looks at pictures and code in your closest projects. Then it writes the files, runs the type check, the tests and the build, starts the app, and uses it in a real browser.
-
-<img src=".github/images/working.jpg" width="100%" alt="CAD at work on a booking app for a barber shop. It works from 47 rules, has nine steps in its plan, and is looking through earlier projects.">
-
-### 4. It checks the work against your rules
-
-Before CAD may call the work done, a separate check goes through every rule and looks at the real files. What breaks a rule has to be fixed. After four rounds CAD stops, and its report names what is left.
-
-Here is the same thing as a picture:
-
-```mermaid
-%%{init: {"theme": "base", "sequence": {"noteMargin": 22}, "themeVariables": {"actorBkg": "#0a6b4e", "actorBorder": "#0a6b4e", "actorTextColor": "#ffffff", "actorLineColor": "#3f9f7f", "signalColor": "#0a6b4e", "signalTextColor": "#0a6b4e", "noteBkgColor": "#e6f3ec", "noteBorderColor": "#3f9f7f", "noteTextColor": "#111a16", "sequenceNumberColor": "#ffffff"}}}%%
-sequenceDiagram
-  autonumber
-  participant Y as You
-  participant C as CAD
-  participant G as Your GitHub
-  participant W as Workspace Sprite
-  Y->>C: Learn from these projects
-  C->>G: Read them
-  C-->>Y: Your rules, each with its source
-  Y->>C: Build this, like this picture
-  C->>G: Open the closest projects
-  C->>W: Write files, test, build, start
-  W-->>C: Real results and pictures of the page
-  Note over C: Checks every rule and the design
-  C->>W: Fix what falls short
-  C-->>Y: A running app and a report
-```
-
-You can close the page while it works. CAD keeps going.
-
-## A real example
-
-We gave CAD our own projects and one sentence: **"Build a booking app for a barber shop."**
-
-| What CAD did | What came out |
-| --- | --- |
-| Opened earlier projects | The pattern of the headline came from [TANSA](https://github.com/tweetbysobur/TANSA), and the way a scene is layered from [RUA](https://github.com/tweetbysobur/RUA) |
-| Wrote the app | A visitor picks a service, a day and a free time. The owner has a page with a password |
-| Ran the tests | They failed several times. CAD read each failure and fixed it, until 17 of 17 passed |
-| Found bugs while testing | Two. One let a wrong password count as a sign in |
-| Used the app in a browser | It booked a visit, reloaded, saw the booking, and cancelled it |
-
-**What was not good.** The app worked, but its design was too plain. That is why CAD now looks at its own pages beside your screenshots, takes pictures from you, and has a drawing tool. [All trial builds, with what went wrong](docs/ROADMAP.md).
-
-## Our guiding principles
-
-| We believe | How CAD keeps it | See it yourself |
+| | You | CAD |
 | --- | --- | --- |
-| **You are the source** | What you say wins over what CAD learned | Correct a rule in **Your rules** |
-| **Every rule has proof** | It links to the file and line, or says in how many projects it was seen | **See where this comes from**, under a rule |
-| **Say only what is true** | CAD reports a check only when it ran. Failed commands stay in the log | Open any project |
-| **Show why** | Each file names the rules behind it, and the file of yours it was modelled on | Open a file in a project |
+| **1** | Pick your best projects on GitHub | Reads them. It never changes them |
+| **2** | Look at the list of rules it found | Shows where it learned each one. You can fix or remove any |
+| **3** | Type one sentence, like "Build a booking app for a barber shop" | Opens your closest projects and your own written guides, makes a plan, and writes the app |
+| **4** | Close the page if you want | Keeps working. It tests the app, opens it in a real browser, and fixes what is wrong |
+| **5** | Open your app | Gives you a report that says what works and what does not |
 
-## How to use it
+<img src=".github/images/rules.jpg" width="100%" alt="The rules page. Each rule is one short sentence, with a link to the place it was learned from, and buttons to keep, correct or remove it.">
 
-You need a web browser and a GitHub username with public projects.
+## Who it is for
 
-1. Open the [website](https://cad-b747v.sprites.app) and press **Create your account**.
-2. Press **Learn from my GitHub**, enter your username, and choose the projects you are proud of.
-3. Open **Your rules**. Correct what is wrong, remove what you do not want, and add your own.
-4. Go to **Build**. Say what you want, with pictures if you have them.
-5. Watch it work, or close the page and come back.
-6. Read the report, then ask for changes in the same place. You can also teach CAD something new there.
-7. Press **Share this project** on its page to give someone a page they can read without an account.
+People who build one project after another on their own.
 
-## How we use Sprites and connectors
+- **Solo builders** with many ideas
+- **Hackathon builders** who need a tested first version fast
+- **Freelancers** who want each client project to start like their best one
+- **Designers who code** and want new work to carry their taste
 
-CAD runs on a [Fly.io Sprite](https://fly.io/sprites) and builds in other Sprites. The connectors hold the keys. CAD calls them through an address on its Sprite and never sees a key.
+You need a few finished public projects on GitHub, because CAD learns from those. CAD starts new projects. It does not work inside a big project you already have.
 
-| Part | What it does | State |
-| --- | --- | --- |
-| **CAD's own Sprite** | Runs the website, the agent and the database. It stays awake while there is work, then sleeps | Working |
-| **Workspace Sprites** | Each person gets one. CAD writes, tests and runs the apps there | Working |
-| **GitHub connector** | Reads the projects you choose, and opens them during a build | Working |
-| **Z.ai connector** | The models that think, write code and look at pictures | Working |
+## What makes it different
 
-## Privacy and safety
+| Other AI tools | CAD |
+| --- | --- |
+| You explain your tools, names and taste again in every chat | It learned them from your work |
+| You write a long rules file by hand | It finds the rules, and shows the line each one came from |
+| It looks like everyone else's app | It opens your real pages and your own design guides before it draws |
+| "Done!" even when it is broken | It must run the tests, use the app in a browser, and check your rules before it may finish |
+
+## Try it
+
+1. Open the [website](https://cad-b747v.sprites.app) and create an account.
+2. Press **Learn from my GitHub** and choose your projects.
+3. Read **Your rules**. Fix what is wrong.
+4. Go to **Build** and say what you want. You can add up to four pictures.
+5. Watch it work, or come back later.
+6. Ask for changes in the same place.
+
+## Is it safe?
 
 | Question | Answer |
 | --- | --- |
-| Can CAD change my repositories? | No. Its GitHub code can only read |
-| Which projects does it see? | Only public ones that you choose. Private ones work only for the owner of a CAD, with their own GitHub connected |
-| Where does my code go? | What CAD reads goes to the AI model for that job. CAD keeps the rules and links, and drops the code when the build ends |
-| Can the code it writes reach any keys? | No. A workspace holds no keys, and reaches only the npm registry and Google Fonts |
-| Can other people see my work? | Only a project you share. You can stop sharing it |
+| Can CAD change my projects on GitHub? | No. It can only read |
+| Does it keep my code? | No. It keeps the rules and links to where it found them. What it reads goes to the AI model for that job |
+| Can the code it writes steal a password? | It runs on its own small computer, with no keys or passwords on it |
+| Can other people see my projects? | Only the ones you share. You can stop sharing |
 
-[How it stays safe, with the known limits](docs/SECURITY.md).
+[More about safety, and what is not perfect yet](docs/SECURITY.md)
 
-## Good to know
+## What it cannot do yet
 
-- **It is free, with daily limits.** You can start 2 new projects and send 20 messages in 24 hours. There is also a daily total for everyone, because we pay for the models.
-- **Few people can build at once.** Each person needs a workspace, and our Fly.io plan allows only a few. When none is free, CAD says so before it starts.
-- **The newest parts are still being tried.** Seeing pages, your pictures, the drawing tool and the rule check are built and have tests. We are now trying them in full builds.
-- **First versions are small.** CAD builds one main thing that works, and says in its report what is missing.
-- **A running app is private for now.** Its address opens only for people in our Fly.io organisation. A shared project page is open to anyone with the link.
-- **CAD does not push or deploy.** The files are in the project page.
-- **A build takes time.** CAD reads, tests and checks before it says it is done.
+- **Open the app to everyone.** An app CAD builds opens only for people in our Fly.io organisation. The project page with pictures, files and test results can be shared with anyone.
+- **Put code on GitHub or publish it.** You find the files on the project page.
+- **Serve many people at once.** Each person needs their own Sprite, and our plan has room for a few. CAD says so when it is full.
+- **Build big apps in one go.** It builds one main thing that works, and says what is missing.
+
+It is free, with a limit of 2 new projects and 20 messages a day for each person.
+
+We write down every test build, also the bad ones: [what we tried and what went wrong](docs/ROADMAP.md).
+
+## How it uses Sprites
+
+A [Sprite](https://fly.io/sprites) is a small computer in the cloud that sleeps when nobody needs it. A connector is a safe door to another service. The door holds the key, so CAD never sees it.
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#e2f1ea", "primaryBorderColor": "#0b6b4f", "primaryTextColor": "#111a16", "lineColor": "#0b6b4f"}}}%%
+flowchart LR
+  You -->|one sentence| CAD["CAD, on its own Sprite"]
+  CAD -->|reads your projects| GitHub["GitHub connector"]
+  CAD -->|thinks, writes, looks| Model["Z.ai connector"]
+  CAD -->|writes, tests and runs the app| Work["Your Sprite"]
+  Work -->|the running app| You
+```
+
+- **CAD's own Sprite** runs the website, the agent and the database. It stays awake while there is work. If it restarts, the work goes on where it stopped.
+- **Your Sprite** is where CAD writes, tests and runs your apps.
+- **The GitHub connector** reads the projects you choose.
+- **The Z.ai connector** gives CAD the models that plan, write code and look at pictures.
 
 ## For developers
 
@@ -188,20 +121,13 @@ npm run typecheck && npm test
 
 | Folder | What is in it |
 | --- | --- |
-| [`src/lib/agent/`](src/lib/agent) | The agent: its loop, its tools, and how it sees and checks its work |
-| [`src/lib/learn/`](src/lib/learn) | Learning from GitHub, and opening past projects during a build |
+| [`src/lib/agent/`](src/lib/agent) | The agent: how it works through a job, its tools, and how it checks itself |
+| [`src/lib/learn/`](src/lib/learn) | Learning from GitHub, and opening past projects and skills during a build |
 | [`src/lib/model/`](src/lib/model) | One way to call any model, with retry and a second choice |
 | [`src/app/`](src/app), [`src/components/`](src/components) | The website, made with Next.js and Tailwind |
-| [`scripts/scene.mjs`](scripts/scene.mjs) | The drawing tool. It turns a list of solid shapes into a printed scene with real light and shadow |
-| [`docs/`](docs) | [Architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md), [integrations](docs/INTEGRATIONS.md), [database](docs/DATABASE.md), [security](docs/SECURITY.md) and [what was built and tried](docs/ROADMAP.md) |
+| [`scripts/scene.mjs`](scripts/scene.mjs) | The drawing tool. It turns a list of solid shapes into a printed scene |
+| [`docs/`](docs) | [Architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md), [integrations](docs/INTEGRATIONS.md), [database](docs/DATABASE.md), [security](docs/SECURITY.md) and [test builds](docs/ROADMAP.md) |
 
 The print style of the art follows [RUA](https://github.com/tweetbysobur/RUA), an earlier project of ours. No RUA code is used.
 
-## Contact
-
-- **X:** [@tweetbysobur](https://x.com/tweetbysobur)
-- **Telegram:** [@tweetbysobur](https://t.me/tweetbysobur)
-- **Email:** [tweetbysobur@gmail.com](mailto:tweetbysobur@gmail.com)
-- **Found a bug?** [Open an issue](https://github.com/tweetbysobur/CAD/issues)
-
-Never send anyone your keys or your `.env` files. We will never ask for them.
+Found a bug? [Open an issue](https://github.com/tweetbysobur/CAD/issues). Never send anyone your keys or `.env` files.
