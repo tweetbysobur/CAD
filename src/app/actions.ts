@@ -5,12 +5,14 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { AuthError, credentials, register, registration, signIn } from "@/lib/auth";
 import { RunError, startRun } from "@/lib/agent/run";
-import { lastConversation } from "@/lib/projects";
+import { appStarted, getProject, lastConversation } from "@/lib/projects";
 import { GitHubError } from "@/lib/learn/github";
 import { BoxError } from "@/lib/learn/box";
 import { startBoxLearning, startLearning } from "@/lib/learn/learn";
 import { category, correctRule, keepRule, removeRule, statement, stateRule } from "@/lib/rules";
 import { share, unshare } from "@/lib/sharing";
+import { one } from "@/lib/db";
+import { run, serve, WorkspaceError } from "@/lib/workspace";
 import { requireUser, startSession, stopSession } from "@/lib/session";
 
 export type FormState = { problem?: string; values?: Record<string, string> };
@@ -111,6 +113,26 @@ export async function buildProjectAction(_: FormState, form: FormData): Promise<
     if (error instanceof RunError) return { problem: error.message };
     throw error;
   }
+}
+
+/** Starts a finished app again, in place of the one that runs now. */
+export async function runAppAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const id = z.uuid().safeParse(form.get("id"));
+  const project = id.success ? await getProject(user.id, id.data) : undefined;
+  if (!project?.start_command) return { problem: "CAD has not built this app yet." };
+  if (await one("SELECT 1 FROM runs WHERE user_id = $1 AND status = 'running' LIMIT 1", [user.id])) return { problem: "CAD is building something. Run this app when it is done." };
+  try {
+    const url = await serve(user.id, project.id, project.start_command);
+    const check = await run(user.id, project.id, "for n in $(seq 25); do code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' http://localhost:8080/); [ \"$code\" != 000 ] && exit 0; sleep 1; done; exit 1", 60);
+    if (check.exitCode !== 0) return { problem: "The app did not start. Ask CAD to look at it." };
+    await appStarted(user.id, project.id, url, project.start_command);
+  } catch (error) {
+    if (error instanceof WorkspaceError) return { problem: error.message };
+    throw error;
+  }
+  revalidatePath(`/projects/${project.id}`);
+  return {};
 }
 
 export async function shareAction(_: FormState, form: FormData): Promise<FormState> {

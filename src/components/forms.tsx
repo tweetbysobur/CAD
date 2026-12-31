@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { addRuleAction, buildProjectAction, correctRuleAction, keepRuleAction, learnAction, learnFromBoxAction, registerAction, removeRuleAction, signInAction, type FormState, shareAction } from "@/app/actions";
+import { addRuleAction, buildProjectAction, correctRuleAction, keepRuleAction, learnAction, learnFromBoxAction, registerAction, removeRuleAction, signInAction, runAppAction, type FormState, shareAction } from "@/app/actions";
 
 function Problem({ state }: { state: FormState }) {
   return <p role="alert" className="text-bad empty:hidden">{state.problem}</p>;
@@ -137,6 +137,17 @@ export function BuildButton({ id, started = false }: { id: string; started?: boo
     <form action={action}>
       <input type="hidden" name="id" value={id} />
       <button className="btn" disabled={busy}>{busy ? "Starting" : started ? "Finish the build" : "Build it"}</button>
+      <Problem state={state} />
+    </form>
+  );
+}
+
+export function RunAppButton({ id }: { id: string }) {
+  const [state, action, busy] = useActionState(runAppAction, {});
+  return (
+    <form action={action}>
+      <input type="hidden" name="id" value={id} />
+      <button className="btn btn-quiet" disabled={busy}>{busy ? "Starting the app" : "Run this app"}</button>
       <Problem state={state} />
     </form>
   );

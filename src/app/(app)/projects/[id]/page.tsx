@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { BuildButton, ShareForm } from "@/components/forms";
+import { BuildButton, RunAppButton, ShareForm } from "@/components/forms";
 import { RunStatus } from "@/components/run-status";
 import { listCommands, listFiles, listPictures } from "@/lib/building";
 import { one, query } from "@/lib/db";
@@ -30,6 +30,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <div className="min-w-0 flex-1 basis-72 space-y-2"><h1>{project.name}</h1><p className="max-w-prose text-soft">{project.goal}</p></div>
         <div className="flex flex-wrap gap-2">
           {project.app_url && <a href={project.app_url} target="_blank" rel="noreferrer" className="btn btn-quiet">Open the app</a>}
+          {!project.app_url && project.start_command && !working && <RunAppButton id={id} />}
           {(!files.length || project.done < project.total) && !working && <BuildButton id={id} started={talks.length > 0} />}
           {working
             ? <Link href={`/workspace/${working.conversation_id}`} className="btn">See CAD working</Link>

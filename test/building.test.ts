@@ -5,7 +5,7 @@ import { startRun } from "@/lib/agent/run";
 import { register, type User } from "@/lib/auth";
 import { getFile, getPicture, listCommands, listFiles, listPictures, look, saveFile, syncFiles } from "@/lib/building";
 import { ModelError, type Reply, type Request } from "@/lib/model/gateway";
-import { createProject, getProject, listTasks, listProjects } from "@/lib/projects";
+import { appStarted, createProject, getProject, listTasks, listProjects } from "@/lib/projects";
 import { stateRule } from "@/lib/rules";
 import { transcript } from "@/lib/transcript";
 import { inside, run, spriteFor, needsAppPaused } from "@/lib/workspace";
@@ -204,4 +204,16 @@ describe("building", () => {
     expect(seen.at(-1)!.messages[1]).toEqual({ role: "user", content: "The first instruction" });
     expect(seen.at(-1)!.messages).toHaveLength(122);
   });
+});
+
+it("links only the project whose app is running, and touches nobody else's", async () => {
+  const [first, second, other] = [await createProject(ada.id, "First", "One"), await createProject(ada.id, "Second", "Two"), await createProject(ben.id, "Other", "Three")];
+  await appStarted(ada.id, first.id, "https://a.example", "npm start");
+  await appStarted(ben.id, other.id, "https://b.example", "npm start");
+  await appStarted(ada.id, second.id, "https://a.example", "npm run go");
+  expect(await getProject(ada.id, first.id)).toMatchObject({ app_url: null, start_command: "npm start" });
+  expect(await getProject(ada.id, second.id)).toMatchObject({ app_url: "https://a.example", start_command: "npm run go" });
+  expect(await getProject(ben.id, other.id)).toMatchObject({ app_url: "https://b.example" });
+  await appStarted(ben.id, second.id, "https://bad.example", "x");
+  expect(await getProject(ada.id, second.id)).toMatchObject({ app_url: "https://a.example" });
 });

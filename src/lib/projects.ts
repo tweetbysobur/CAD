@@ -1,9 +1,9 @@
 import { one, query, transaction } from "./db";
 
-export type Project = { id: string; name: string; goal: string; app_url: string | null; created_at: Date; total: number; done: number; pictured: Date | null; working: boolean };
+export type Project = { id: string; name: string; goal: string; app_url: string | null; start_command: string | null; created_at: Date; total: number; done: number; pictured: Date | null; working: boolean };
 export type Task = { id: string; position: number; title: string; status: "todo" | "doing" | "done" | "failed"; note: string };
 
-const SELECT = `SELECT p.id, p.name, p.goal, p.app_url, p.created_at,
+const SELECT = `SELECT p.id, p.name, p.goal, p.app_url, p.start_command, p.created_at,
   (SELECT taken_at FROM project_pictures x WHERE x.project_id = p.id AND x.screen = 'wide') AS pictured,
   EXISTS (SELECT 1 FROM runs r JOIN conversations c ON c.id = r.conversation_id WHERE c.project_id = p.id AND r.status = 'running') AS working,
   count(t.id)::int AS total, (count(t.id) FILTER (WHERE t.status = 'done'))::int AS done
@@ -19,6 +19,11 @@ export const lastConversation = async (userId: string, projectId: string) =>
 
 export async function createProject(userId: string, name: string, goal: string): Promise<{ id: string; name: string }> {
   return (await one<{ id: string; name: string }>("INSERT INTO projects (user_id, name, goal) VALUES ($1, $2, $3) RETURNING id, name", [userId, name, goal]))!;
+}
+
+/** Only one app runs at a time in a workspace, so the link moves from the last project to this one. */
+export async function appStarted(userId: string, projectId: string, url: string, command: string): Promise<void> {
+  await query("UPDATE projects SET app_url = CASE WHEN id = $1 THEN $3 END, start_command = CASE WHEN id = $1 THEN $4 ELSE start_command END WHERE user_id = $2 AND (id = $1 OR app_url IS NOT NULL)", [projectId, userId, url, command]);
 }
 
 export async function setTask(userId: string, projectId: string, position: number, status: Task["status"], note: string): Promise<boolean> {

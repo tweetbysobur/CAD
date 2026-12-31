@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getFile, look, listCommands, listFiles, saveFile, restoreFiles } from "../building";
 import { one, query } from "../db";
 import type { ToolSpec } from "../model/gateway";
-import { addTasks, createProject, getProject, listProjects, listTasks, setTask } from "../projects";
+import { addTasks, appStarted, createProject, getProject, listProjects, listTasks, setTask } from "../projects";
 import { CATEGORIES, category, findRules, stateRule, statement, type Rule } from "../rules";
 import { syntaxProblem } from "../syntax";
 import { inside, MAX_SECONDS, readWorkspaceFile, needsAppPaused, run, serve, WorkspaceError, whileAppPaused, workspaceReady, writeFile } from "../workspace";
@@ -165,7 +165,7 @@ export const TOOLS: Record<string, Tool> = {
       const url = await serve(c.userId, c.projectId!, i.command);
       const check = await run(c.userId, c.projectId!, `for n in $(seq 25); do code=$(curl -s -m 10 -o /tmp/page -w '%{http_code}' 'http://localhost:8080${i.check_path}'); [ "$code" != 000 ] && break; sleep 1; done; echo "HTTP $code"; head -c 1500 /tmp/page; [ "$code" -ge 200 ] && [ "$code" -lt 400 ] || { echo; echo "Server log:"; tail -n 25 "$PWD.log"; }; [ "$code" -ge 200 ] && [ "$code" -lt 400 ]`, 90, c.signal);
       if (check.exitCode !== 0) return { works: false, reply: check.output };
-      await query("UPDATE projects SET app_url = $3 WHERE id = $1 AND user_id = $2", [c.projectId, c.userId, url]);
+      await appStarted(c.userId, c.projectId!, url, i.command);
       return { works: true, reply: check.output, ...(await look(c.userId, c.projectId!, i.check_path, [], c.signal).catch((error) => {
         if (!(error instanceof WorkspaceError)) throw error;
         return { styled: true, problems: ["The app runs, but it could not be looked at in a browser. Try use_app."] };

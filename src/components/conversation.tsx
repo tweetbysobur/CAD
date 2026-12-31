@@ -8,7 +8,7 @@ import { Mascot } from "./mascot";
 
 const EVENTS = ["rules", "text", "retry", "tool_start", "tool_end", "end"];
 
-export function Conversation({ id, initial, projectId, opens = false }: { id?: string; initial: Turn[]; projectId?: string; /** Go to the conversation's own page once it starts. */ opens?: boolean }) {
+export function Conversation({ id, initial, projectId, opens = false, result }: { /** What there is to show for it, once CAD stops working. */ result?: React.ReactNode; id?: string; initial: Turn[]; projectId?: string; /** Go to the conversation's own page once it starts. */ opens?: boolean }) {
   const router = useRouter();
   const [turns, setTurns] = useState(initial);
   const [conversationId, setConversationId] = useState(id);
@@ -25,7 +25,7 @@ export function Conversation({ id, initial, projectId, opens = false }: { id?: s
       source.addEventListener(type, (e) => {
         const data = JSON.parse(e.data);
         setTurns((all) => all.map((t) => (t.id === following ? apply(t, { type, data }) : t)));
-        if (type === "end") source.close();
+        if (type === "end") { source.close(); router.refresh(); }
       });
     }
     return () => {
@@ -33,7 +33,7 @@ export function Conversation({ id, initial, projectId, opens = false }: { id?: s
       // A new listener replays the run from its start.
       setTurns((all) => all.map((t) => (t.id === following && t.status === "running" ? { ...t, rules: [], parts: [] } : t)));
     };
-  }, [following]);
+  }, [following, router]);
 
   useEffect(() => {
     const near = document.documentElement.scrollHeight - window.innerHeight - window.scrollY < 240;
@@ -65,25 +65,29 @@ export function Conversation({ id, initial, projectId, opens = false }: { id?: s
   return (
     <div className="space-y-10">
       {turns.map((t) => <TurnView key={t.id} turn={t} />)}
-      <form onSubmit={(e) => { e.preventDefault(); void send(); }} className={`card space-y-2 border-edge p-3 focus-within:border-mat-text ${opens ? "" : "sticky bottom-[max(16px,env(safe-area-inset-bottom))]"}`}>
+      {!following && result}
+      {following ? (
+        <div className="card sticky bottom-[max(16px,env(safe-area-inset-bottom))] flex items-end gap-4 px-4 pt-3" role="status">
+          <Mascot height={60} walking />
+          <p className="min-w-0 flex-1 self-center pb-3"><span className="block font-medium">CAD is working</span><span className="block text-soft">You can close this page. It keeps going.</span></p>
+          <button type="button" className="btn btn-quiet mb-3 self-center" onClick={() => void fetch(`/api/runs/${following}/stop`, { method: "POST" })}>Stop</button>
+        </div>
+      ) : <form onSubmit={(e) => { e.preventDefault(); void send(); }} className={`card space-y-2 border-edge p-3 focus-within:border-mat-text ${opens ? "" : "sticky bottom-[max(16px,env(safe-area-inset-bottom))]"}`}>
         <label htmlFor="instruction" className="sr-only">{opens ? "What do you want to build?" : "Tell CAD what to do"}</label>
         <textarea id="instruction" rows={turns.length ? 2 : 3} maxLength={8000} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); void send(); } }}
-          placeholder={opens ? "Describe your app in a sentence" : "Tell CAD what to do"} className="w-full resize-none bg-transparent px-2 py-1 text-base outline-none" />
+          placeholder={opens ? "Describe your app in a sentence" : turns.length ? "Ask for a change" : "Tell CAD what to do"} className="w-full resize-none bg-transparent px-2 py-1 text-base outline-none" />
         <div className="flex items-center justify-between gap-3">
           <p role="alert" className="min-w-0 px-2 text-sm text-bad">{problem}</p>
-          {following
-            ? <button key="stop" type="button" className="btn btn-quiet" onClick={() => void fetch(`/api/runs/${following}/stop`, { method: "POST" })}>Stop</button>
-              : <button key="send" className="btn" disabled={!text.trim() || sending}>{opens ? (sending ? "Starting" : "Build it") : "Send"}</button>}
+          <button className="btn" disabled={!text.trim() || sending}>{opens ? (sending ? "Starting" : "Build it") : "Send"}</button>
         </div>
-      </form>
+      </form>}
       {!opens && <div ref={foot} />}
     </div>
   );
 }
 
 function TurnView({ turn }: { turn: Turn }) {
-  const running = turn.status === "running";
   return (
     <article className="space-y-4">
       <h2 className="border-l-0 text-lg whitespace-pre-wrap wrap-anywhere">{turn.instruction}</h2>
@@ -104,7 +108,6 @@ function TurnView({ turn }: { turn: Turn }) {
             </span>
           </div>
         ))}
-      {running && <div className="flex items-end gap-3 text-soft" role="status"><Mascot height={52} walking /> Working. You can close this page.</div>}
       {turn.status === "failed" && <p className="text-bad">This run failed. {turn.error}</p>}
       {turn.status === "stopped" && <p className="text-soft">You stopped this run.</p>}
     </article>
