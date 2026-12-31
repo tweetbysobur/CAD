@@ -3,14 +3,15 @@ import { getFile, look, view, readProject, listCommands, listFiles, saveFile, re
 import { one, query } from "../db";
 import { modelFor, pastWork, PastWorkError, seenPictures } from "../learn/past";
 import { canSee, type ToolSpec } from "../model/gateway";
-import { describePage, judgeDrawing, judgePage, judgeRules, type Asker, type Model } from "./eye";
+import { drawAgain, drawPicture, TRIES, type Drawings } from "./drawing";
+import { describePage, judgePage, judgeRules, type Asker, type Model } from "./eye";
 import { allow, LimitError } from "../limits";
 import { addTasks, appStarted, createProject, getProject, listProjects, listTasks, setTask } from "../projects";
 import { CATEGORIES, category, findRules, stateRule, statement, type Rule } from "../rules";
 import { syntaxProblem } from "../syntax";
-import { drawScene, inside, MAX_SECONDS, readWorkspaceFile, needsAppPaused, openWorkspace, run, serve, WorkspaceError, whileAppPaused, workspaceReady, writeFile } from "../workspace";
+import { inside, MAX_SECONDS, readWorkspaceFile, needsAppPaused, openWorkspace, run, serve, WorkspaceError, whileAppPaused, workspaceReady, writeFile } from "../workspace";
 
-export type Context = { userId: string; runId: string; conversationId: string; projectId: string | null; rules: Rule[]; signal: AbortSignal; model?: Model; /** Pictures the person sent, and what CAD saw in them. */ inspiration?: { jpeg: string; notes: string }[]; /** Where the check of the work stands. */ check?: { due: boolean; times: number } };
+export type Context = { userId: string; runId: string; conversationId: string; projectId: string | null; rules: Rule[]; signal: AbortSignal; model?: Model; /** Pictures the person sent, and what CAD saw in them. */ inspiration?: { jpeg: string; notes: string }[]; /** Where the check of the work stands. */ check?: { due: boolean; times: number }; /** The pictures drawn in this run, and how often. */ drawings?: Drawings };
 
 type Tool<S extends z.ZodType = z.ZodType> = {
   description: string;
@@ -176,16 +177,17 @@ export const TOOLS: Record<string, Tool> = {
     show: (o) => ({ detail: `$ ${o.command}\n${o.output}`.trim(), problem: o.exit_code === 0 ? undefined : o.exit_code === null ? "It did not finish" : `Exit code ${o.exit_code}` }),
   }),
   draw_scene: tool({
-    description: `Draws a picture from a scene file you wrote, such as art/street.json, and saves it as public/name.webp. Solid shapes get real light, shadow, texture and ink lines, printed in a few colours, so it looks made by an illustrator. Someone then looks at it and tells you what is wrong. Change the scene and draw again until it is good. Use draft for the first tries. ${SCENE}`,
+    description: `Draws a picture from a scene file you wrote, such as art/street.json, and saves it as public/name.webp. Solid shapes get real light, shadow, texture and ink lines, printed in a few colours, so it looks made by an illustrator. Someone then looks at it, gives a score and says what to change. Each picture gets ${TRIES} tries. A picture that is good, or has used its tries, is settled and saved in full size by itself. Use it when the app already runs. ${SCENE}`,
     needs: "workspace",
     timeoutMs: 280_000,
-    input: z.object({ scene: z.string().regex(/\.json$/).max(200), save_as: z.string().regex(/^public\/[\w\-/]+\.webp$/), shows: z.string().min(10).max(500).describe("What a stranger must recognise, and where the page puts text over it"), draft: z.boolean().default(false) }),
-    label: (i) => `Drawing ${i.save_as.split("/").pop()}${i.draft ? ", a first try" : ""}`,
+    input: z.object({ scene: z.string().regex(/\.json$/).max(200), save_as: z.string().regex(/^public\/[\w\-/]+\.webp$/), shows: z.string().min(10).max(500).describe("What a stranger must recognise, and where the page puts text over it"), draft: z.boolean().default(true), no_app: z.boolean().default(false).describe("True only when nothing in this project is an app that runs") }),
+    label: (i) => `Drawing ${i.save_as.split("/").pop()}`,
     run: async (i, c) => {
-      const drawn = await drawScene(c.userId, c.projectId!, i.scene, i.save_as, i.draft, c.signal);
-      if (!drawn.jpeg) throw new ToolError(`Not drawn. ${drawn.output}`);
-      changed(c);
-      return { drawn: i.save_as, ...(i.draft ? { note: "This is a small draft. Draw it again without draft before you finish." } : {}), seen: canSee() ? await judgeDrawing(asker(c), drawn.jpeg, i.shows).catch((error) => { if (c.signal.aborted) throw error; return "It could not be looked at this time."; }) : "No model that sees is set up." };
+      if (!i.no_app && !(await getProject(c.userId, c.projectId!))?.app_url) throw new ToolError("Get the app running first. Leave a plain area in one colour where the picture goes, start the app, use it, and draw then.");
+      const done = await drawPicture({ ...asker(c), projectId: c.projectId!, drawings: (c.drawings ??= new Map()) }, i);
+      if ("failed" in done) throw new ToolError(`Not drawn. ${done.failed}`);
+      if ("drawn" in done) changed(c);
+      return done;
     },
     show: (o) => ({ detail: o.seen }),
   }),
@@ -208,6 +210,7 @@ export const TOOLS: Record<string, Tool> = {
       // Four rounds are enough. What is left then goes into the report, in the open.
       const passed = !must.length && Boolean(rules || page), last = times >= 4;
       state.due = !(passed || last);
+      if (!good && !last) drawAgain(c.drawings);
       return { passed, design_score: page?.score, kept: rules?.filter((r) => r.holds === "yes").map((r) => ({ rule: r.rule.statement, where: r.where })), must_fix: must, ...(good && page?.must_fix.length ? { could_be_better: page.must_fix } : {}),
         ...(rules ? {} : { note: "The rules could not be checked this time. Call it again." }), ...(last && !passed ? { last_round: "Fix what you can now, check that the app still works, and name in the report what is left." } : {}) };
     },

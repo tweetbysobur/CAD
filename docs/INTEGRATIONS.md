@@ -25,7 +25,7 @@
 - `start_app` runs the app as a service on port 8080 and looks at a page the same way.
 - `use_app` drives the running app in a real browser and measures it on a phone and a wide screen. The browser and a font come from npm, so the network stays closed.
 - `past_work` opens files and pictures in the repositories the person chose. A model that sees describes each picture for the model that builds.
-- `draw_scene` runs CAD's drawing tool in the workspace on a scene file, and gives back what a viewer sees in the result.
+- `draw_scene` runs CAD's drawing tool in the workspace on a scene file, and gives back a score, what a viewer sees and at most three changes. It opens only when the app runs. Each picture gets four tries, all together twelve in a run, and the best try is kept. A check that finds the page weak opens each picture for two more.
 - `check_work` holds the files against every rule, and the page against what the person sent and their own earlier work. The run cannot end with unchecked changes. After four rounds it ends, and the report names what is left.
 - Thinking time is a setting for each model. Without a limit, GLM spent more than a minute thinking before its first action.
 
