@@ -9,3 +9,5 @@
 7. **Green, white and halftone.** The green is a cutting mat. The mascot is a drafting compass that walks and draws, and its face is the logo. The print style follows RUA. The colour does not, because gold is RUA's.
 8. **The checks are in the tools, not only in the instructions.** The first full build failed after 90 turns, mostly on damaged files. Telling the model to be careful would not fix that. A syntax check on every write does.
 9. **One file for each write.** A list of files in one call came back malformed too often.
+10. **CAD opens real past projects before it designs.** Rules alone gave correct but plain apps. A short rule cannot carry how a hero is composed or how a table looks, and the file can.
+11. **The street is the product.** Each house is a finished project, all in one style. The compass draws the next one, and it rises with the finished steps. There is one light theme, because the drawing is made for it.

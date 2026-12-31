@@ -16,6 +16,7 @@
 - The key that makes workspaces works only on Sprites named `build-`, allows five of them and expires after 30 days. It stays on CAD's own Sprite.
 - The connected Box account serves only the first account of this CAD. Nobody else can list or read it.
 - Workspace Sprites must never have a name that starts with `cad`. The connectors admit that prefix, and the GitHub one can write.
+- During a build CAD can open files only in the repositories the person chose to learn from. It refuses files that usually hold keys, such as `.env`. What it reads goes to the model provider for that build, and CAD does not keep it when the build ends.
 
 ## Known limits
 - Anyone can lock an email for 15 minutes by guessing its password wrong 8 times.
