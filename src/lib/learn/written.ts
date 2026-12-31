@@ -6,13 +6,13 @@ import type { Found } from "./signals";
 
 export type Document = { source: Pick<Snapshot, "repo" | "sha">; path: string; text: string; /** Where the person can open it, when it is not on GitHub. */ link?: string };
 
-const DOCUMENT = /(^|\/)(AGENTS|CLAUDE|DESIGN|CONTRIBUTING|STYLE|STYLEGUIDE|BRAND|PRINCIPLES|CONVENTIONS)\.md$|(^|\/)(principles|guidelines|conventions)\/[^/]+\.md$|(^|\/)docs\/[^/]*(design|style|brand|principle|convention|decision)[^/]*\.md$|(^|\/)docs\/brand\/[^/]+\.md$/i;
+const DOCUMENT = /(^|\/)(AGENTS|CLAUDE|DESIGN|CONTRIBUTING|STYLE|STYLEGUIDE|BRAND|PRINCIPLES|CONVENTIONS|SKILL|BRAIN)\.md$|(^|\/)(principles|guidelines|conventions|design-knowledge|lessons)\/[^/]+\.md$|(^|\/)docs\/[^/]*(design|style|brand|principle|convention|decision)[^/]*\.md$|(^|\/)docs\/brand\/[^/]+\.md$/i;
 const MAX_EACH = 14_000;
 const MAX_ALL = 110_000;
 
 /** The documents where people write down how they want things done. */
 export const documents = (s: Snapshot) =>
-  s.files.filter((f) => DOCUMENT.test(f.path) && f.size < 120_000).sort((a, b) => a.path.split("/").length - b.path.split("/").length).slice(0, 5).map((f) => f.path);
+  s.files.filter((f) => DOCUMENT.test(f.path) && f.size < 120_000).sort((a, b) => a.path.split("/").length - b.path.split("/").length).slice(0, 9).map((f) => f.path);
 
 const answer = z.object({ rules: z.array(z.object({ category: z.string(), statement: z.string(), quotes: z.array(z.object({ document: z.number().int(), text: z.string() })) })) });
 
@@ -29,7 +29,7 @@ For each rule give:
 - statement: one short instruction in plain words, useful on a new project
 - quotes: one to three passages that show it, each copied exactly from a single line, 15 to 200 characters, with the document number. When several documents show the same rule, quote each.
 
-Give at most 20 rules, the most telling first. Merge rules that say the same. Answer with JSON only: {"rules":[{"category":"","statement":"","quotes":[{"document":1,"text":""}]}]}`;
+Give at most 30 rules, the most telling first. Merge rules that say the same. Answer with JSON only: {"rules":[{"category":"","statement":"","quotes":[{"document":1,"text":""}]}]}`;
 
 const plain = (text: string) => text.replace(/[*_`>#|]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 

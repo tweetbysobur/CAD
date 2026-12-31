@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getFile, look, listCommands, listFiles, saveFile, restoreFiles } from "../building";
 import { one, query } from "../db";
+import { modelFor, pastWork, PastWorkError } from "../learn/past";
 import type { ToolSpec } from "../model/gateway";
 import { addTasks, appStarted, createProject, getProject, listProjects, listTasks, setTask } from "../projects";
 import { CATEGORIES, category, findRules, stateRule, statement, type Rule } from "../rules";
@@ -71,6 +72,13 @@ export const TOOLS: Record<string, Tool> = {
       return { created: project.name };
     },
   }),
+  past_work: tool({
+    description: "Open this person's own earlier projects. Without a project it lists them, newest first, with the files that tell most. With a project it lists that project's files. With a project and a path it gives the file. Use it before you design or structure anything, and again whenever you wonder how they would do something.",
+    timeoutMs: 60_000,
+    input: z.object({ project: z.string().max(140).optional().describe("Name from the list, such as owner/name"), path: z.string().max(300).optional(), from_line: z.number().int().positive().optional() }),
+    label: (i) => (!i.project ? "Looking through your past projects" : i.path ? `Reading ${i.path.split("/").pop()} in your ${i.project.split("/").pop()}` : `Opening your ${i.project.split("/").pop()}`),
+    run: (i, c) => pastWork(c.userId, c, i),
+  }),
   add_steps: tool({
     description: "Add steps to the plan of the open project, in the order they should be done.",
     needs: "project",
@@ -99,10 +107,10 @@ export const TOOLS: Record<string, Tool> = {
     },
   }),
   write_file: tool({
-    description: "Create or replace one whole text file in the project. Call it once for each file. A file with a syntax error is refused. rules is required: the ids of the rules that show in this file, such as R3, at most four, or an empty list when none does. A file you have not read is not replaced.",
+    description: "Create or replace one whole text file in the project. Call it once for each file. A file with a syntax error is refused. rules is required: the ids of the rules that show in this file, such as R3, at most four, or an empty list when none does. modelled_on: when you built this file from one of theirs that you opened with past_work, name it as project:path. A file you have not read is not replaced.",
     needs: "workspace",
     timeoutMs: 60_000,
-    input: z.object({ path: z.string().min(1).max(200), content: z.string().max(200_000), rules: z.array(z.string()).max(60).transform((r) => r.slice(0, 8)) }),
+    input: z.object({ path: z.string().min(1).max(200), content: z.string().max(200_000), rules: z.array(z.string()).max(60).transform((r) => r.slice(0, 8)), modelled_on: z.string().max(400).optional() }),
     label: (i) => `Writing ${i.path}`,
     run: async (i, c) => {
       const path = inside(i.path);
@@ -111,7 +119,7 @@ export const TOOLS: Record<string, Tool> = {
         seen(c).add(path);
         if (there?.trim()) throw new ToolError(`Not saved. ${path} already exists and you have not read it. Keep what it sets up: use edit_file, or send the whole file again with those parts in it. It holds:\n${there.slice(0, 8_000)}`);
       }
-      return { written: await store(c, path, i.content, i.rules) };
+      return { written: await store(c, path, i.content, i.rules, i.modelled_on) };
     },
   }),
   edit_file: tool({
@@ -199,14 +207,21 @@ export const TOOLS: Record<string, Tool> = {
 const looked = new WeakMap<Context, Set<string>>();
 const seen = (c: Context) => looked.get(c) ?? looked.set(c, new Set()).get(c)!;
 
+/** The reason shown on a file that was built from one of the person's own. */
+export const FROM_YOUR_WORK = "Built from your own code";
+
 /** Saves a file in the workspace and keeps a copy with the rules behind it. */
-async function store(c: Context, given: string, content: string, ids: string[]): Promise<string> {
+async function store(c: Context, given: string, content: string, ids: string[], like?: string): Promise<string> {
   const path = inside(given);
   const problem = syntaxProblem(path, content);
   if (problem) throw new ToolError(`Not saved, because of a syntax error. ${problem}`);
   await writeFile(c.userId, c.projectId!, path, content, c.signal);
   const reasons = [...new Set(ids)].flatMap((id) => c.rules[Number(id.replace(/^R/i, "")) - 1] ?? []);
-  await saveFile(c.userId, c.projectId!, path, content, reasons.map((r) => ({ statement: r.statement, evidence: r.evidence })));
+  const model = like ? modelFor(c, like) : undefined;
+  await saveFile(c.userId, c.projectId!, path, content, [
+    ...(model ? [{ statement: FROM_YOUR_WORK, evidence: [{ label: `${model.path} in ${model.repo.split("/")[1]}`, url: model.url }] }] : []),
+    ...reasons.map((r) => ({ statement: r.statement, evidence: r.evidence })),
+  ]);
   return path;
 }
 
@@ -254,7 +269,7 @@ export async function useTool(name: string, args: string, c: Context, onStart: (
     const shown = t.show?.(output);
     return { ok: !shown?.problem, label, output: JSON.stringify(output), ...shown };
   } catch (error) {
-    const known = error instanceof ToolError || error instanceof WorkspaceError;
+    const known = error instanceof ToolError || error instanceof WorkspaceError || error instanceof PastWorkError;
     if (!known && !c.signal.aborted) console.error("tool failed", name, error);
     return { ok: false, label, output: known ? error.message : "The tool failed because of an internal error." };
   } finally {

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { FROM_YOUR_WORK } from "./agent/tools";
 import { listCommands, listFiles, type ProjectFile, type Reason } from "./building";
 import { one, query } from "./db";
 import { isPublic } from "./learn/github";
@@ -46,10 +47,11 @@ export async function sharedProject(key: string) {
   for (const f of clean) for (const r of f.rules) {
     const known = choices.get(r.statement) ?? { ...r, files: [] };
     known.files.push(f.path);
+    known.evidence = [...known.evidence, ...r.evidence.filter((e) => !known.evidence.some((k) => k.url === e.url && k.label === e.label))];
     choices.set(r.statement, known);
   }
   // First the rules this person wrote down, then counted habits, then what a visitor cannot follow to its source.
-  const linked = (r: Reason) => (r.evidence.some((e) => e.url && e.label.startsWith("Written")) ? 2 : Number(r.evidence.some((e) => e.url)));
+  const linked = (r: Reason) => (r.statement === FROM_YOUR_WORK && r.evidence.some((e) => e.url) ? 3 : r.evidence.some((e) => e.url && e.label.startsWith("Written")) ? 2 : Number(r.evidence.some((e) => e.url)));
   return { name: p.name, goal: p.goal, files: clean, tasks, commands: commands.reverse(), pictures, seconds: time?.seconds ?? undefined, choices: [...choices.values()].sort((a, b) => linked(b) - linked(a) || b.files.length - a.files.length) };
 }
 export async function sharedFile(key: string, path: string) {
