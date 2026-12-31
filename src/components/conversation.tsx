@@ -4,9 +4,20 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import { apply, type Part, type Turn } from "@/lib/turn";
+import { Icon } from "./icons";
 import { Street } from "./street";
 
 const EVENTS = ["rules", "text", "retry", "tool_start", "tool_end", "end"];
+
+const MOST = 4;
+/** Phone photos are huge, so the page makes them small before it sends them. */
+async function shrink(file: File): Promise<string> {
+  const image = await createImageBitmap(file), scale = Math.min(1, 1600 / image.width, 4000 / image.height);
+  const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(image.width * scale), height: Math.round(image.height * scale) });
+  const brush = canvas.getContext("2d")!;
+  brush.fillStyle = "#fff"; brush.fillRect(0, 0, canvas.width, canvas.height); brush.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.82);
+}
 
 type Step = { title: string; status: string };
 
@@ -17,6 +28,9 @@ export function Conversation({ id, initial, projectId, opens = false, result, pl
   const [text, setText] = useState("");
   const [problem, setProblem] = useState("");
   const [sending, setSending] = useState(false);
+  const [pictures, setPictures] = useState<string[]>([]);
+  const [over, setOver] = useState(false);
+  const chooser = useRef<HTMLInputElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   const following = turns.find((t) => t.status === "running")?.id;
 
@@ -42,19 +56,29 @@ export function Conversation({ id, initial, projectId, opens = false, result, pl
     if (turns.length && near) foot.current?.scrollIntoView({ block: "end" });
   }, [turns]);
 
+  async function attach(files: Iterable<File>) {
+    const chosen = [...files].filter((f) => f.type.startsWith("image/"));
+    if (!chosen.length) return;
+    setProblem(pictures.length + chosen.length > MOST ? `You can send ${MOST} pictures at a time.` : "");
+    const made = await Promise.all(chosen.slice(0, MOST - pictures.length).map((f) => shrink(f).catch(() => null)));
+    if (made.includes(null)) setProblem("One picture could not be opened. Use a JPEG, PNG or WebP.");
+    setPictures((now) => [...now, ...made.filter((p) => p !== null)].slice(0, MOST));
+  }
+
   async function send() {
     const instruction = text.trim();
     if (!instruction || following || sending) return;
     setSending(true);
     setProblem("");
     try {
-      const response = await fetch("/api/runs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ instruction, conversationId, projectId: conversationId ? undefined : projectId }) });
+      const response = await fetch("/api/runs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ instruction, pictures: pictures.map((p) => p.split(",")[1]), conversationId, projectId: conversationId ? undefined : projectId }) });
       const reply = await response.json();
       if (!response.ok) return setProblem(reply.problem);
       if (opens) return router.push(`/workspace/${reply.conversationId}`);
       setText("");
+      setPictures([]);
       setConversationId(reply.conversationId);
-      setTurns((all) => [...all, { id: reply.id, instruction, status: "running", error: null, rules: [], parts: [] }]);
+      setTurns((all) => [...all, { id: reply.id, instruction, status: "running", error: null, rules: [], parts: [], pictures }]);
       window.history.replaceState(null, "", `/workspace/${reply.conversationId}`);
       requestAnimationFrame(() => foot.current?.scrollIntoView({ block: "end" }));
     } catch {
@@ -80,12 +104,24 @@ export function Conversation({ id, initial, projectId, opens = false, result, pl
         </section>
       )}
       {turns.map((t) => <TurnView key={t.id} turn={t} />)}
-      {!following && <form onSubmit={(e) => { e.preventDefault(); void send(); }} className={`sheet flex items-end gap-2 p-2.5 text-left ring-1 ring-line focus-within:ring-2 focus-within:ring-mat ${opens ? "" : "sticky bottom-[max(16px,env(safe-area-inset-bottom))]"}`}>
+      {!following && <form onSubmit={(e) => { e.preventDefault(); void send(); }} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void attach(e.dataTransfer.files); }}
+        className={`sheet p-2.5 text-left focus-within:ring-2 focus-within:ring-mat ${over ? "ring-2 ring-mat" : "ring-1 ring-line"} ${opens ? "" : "sticky bottom-[max(16px,env(safe-area-inset-bottom))]"}`}>
+        {pictures.length > 0 && (
+          <ul className="flex flex-wrap gap-2 px-1 pt-1 pb-2.5" aria-label="Pictures you send along">{pictures.map((p, i) => (
+            <li key={i} className="relative"><img src={p} alt={`Picture ${i + 1}`} className="h-20 w-auto max-w-40 rounded-[10px] object-cover object-top" />
+              <button type="button" aria-label={`Take out picture ${i + 1}`} onClick={() => setPictures((now) => now.filter((_, k) => k !== i))} className="absolute top-0 right-0 grid size-8 place-items-center rounded-tr-[10px] rounded-bl-[10px] bg-ink text-white hover:bg-mat"><Icon name="close" size={16} /></button></li>))}
+          </ul>
+        )}
+        <div className="flex items-end gap-1.5">
+        <input ref={chooser} type="file" accept="image/*" multiple hidden onChange={(e) => { void attach(e.target.files ?? []); e.target.value = ""; }} />
+        <button type="button" aria-label="Add pictures of what you have in mind" title="Add pictures of what you have in mind" onClick={() => chooser.current?.click()} className="grid size-11 shrink-0 place-items-center rounded-[10px] text-mat-text hover:bg-mat-pale"><Icon name="picture" size={22} /></button>
         <label htmlFor="instruction" className="sr-only">{opens ? "What do you want to build?" : "Tell CAD what to do"}</label>
         <textarea id="instruction" rows={opens ? 2 : 1} maxLength={8000} value={text} onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); void attach(e.clipboardData.files); } }}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); void send(); } }}
-          placeholder={opens ? "Describe your app in a sentence" : turns.length ? "Ask for a change" : "Tell CAD what to do"} className="field-sizing-content max-h-60 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-[17px] leading-snug outline-none" />
+          placeholder={opens ? "Describe it, or add a picture" : turns.length ? "Ask for a change" : "Tell CAD what to do"} className="field-sizing-content max-h-60 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2.5 text-[17px] leading-snug outline-none" />
         <button className="btn shrink-0" disabled={!text.trim() || sending}>{opens ? (sending ? "Starting" : "Build it") : "Send"}</button>
+        </div>
       </form>}
       <p role="alert" className="mt-2 text-bad empty:hidden">{problem}</p>
       {!opens && <div ref={foot} />}
@@ -125,6 +161,7 @@ function TurnView({ turn }: { turn: Turn }) {
   return (
     <article className="space-y-4">
       <h2 className="w-fit max-w-prose rounded-[16px] rounded-bl-[4px] bg-mat px-4 py-2.5 text-[17px] leading-snug font-medium tracking-[-0.01em] whitespace-pre-wrap text-white wrap-anywhere">{turn.instruction}</h2>
+      {Boolean(turn.pictures?.length) && <ul className="flex flex-wrap gap-2" aria-label="Pictures you sent">{turn.pictures!.map((p, i) => <li key={i}><a href={p} target="_blank" rel="noreferrer"><img src={p} alt={`Picture ${i + 1} you sent`} className="h-32 w-auto max-w-56 rounded-[12px] object-cover object-top" /></a></li>)}</ul>}
       {turn.rules.length > 0 && (
         <details className="text-sm text-soft">
           <summary className="w-fit text-mat-text">Working from {turn.rules.length} of your rules</summary>

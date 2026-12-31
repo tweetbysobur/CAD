@@ -1,14 +1,15 @@
 import { z } from "zod";
-import { getFile, look, listCommands, listFiles, saveFile, restoreFiles } from "../building";
+import { getFile, look, view, readProject, listCommands, listFiles, saveFile, restoreFiles } from "../building";
 import { one, query } from "../db";
-import { modelFor, pastWork, PastWorkError } from "../learn/past";
-import type { ToolSpec } from "../model/gateway";
+import { modelFor, pastWork, PastWorkError, seenPictures } from "../learn/past";
+import { canSee, type ToolSpec } from "../model/gateway";
+import { describePage, judgeDrawing, judgePage, judgeRules, type Asker, type Model } from "./eye";
 import { addTasks, appStarted, createProject, getProject, listProjects, listTasks, setTask } from "../projects";
 import { CATEGORIES, category, findRules, stateRule, statement, type Rule } from "../rules";
 import { syntaxProblem } from "../syntax";
-import { inside, MAX_SECONDS, readWorkspaceFile, needsAppPaused, run, serve, WorkspaceError, whileAppPaused, workspaceReady, writeFile } from "../workspace";
+import { drawScene, inside, MAX_SECONDS, readWorkspaceFile, needsAppPaused, run, serve, WorkspaceError, whileAppPaused, workspaceReady, writeFile } from "../workspace";
 
-export type Context = { userId: string; runId: string; conversationId: string; projectId: string | null; rules: Rule[]; signal: AbortSignal };
+export type Context = { userId: string; runId: string; conversationId: string; projectId: string | null; rules: Rule[]; signal: AbortSignal; model?: Model; /** Pictures the person sent, and what CAD saw in them. */ inspiration?: { jpeg: string; notes: string }[]; /** Where the check of the work stands. */ check?: { due: boolean; times: number } };
 
 type Tool<S extends z.ZodType = z.ZodType> = {
   description: string;
@@ -25,6 +26,11 @@ type Tool<S extends z.ZodType = z.ZodType> = {
 const tool = <S extends z.ZodType>(t: Tool<S>) => t as unknown as Tool;
 
 export class ToolError extends Error {}
+const asker = (c: Context): Asker => ({ userId: c.userId, runId: c.runId, signal: c.signal, model: c.model });
+const changed = (c: Context) => { (c.check ??= { due: true, times: 0 }).due = c.check.times < 4; };
+
+const SCENE = `The scene file: {"size":[2000,1200],"style":"dots"|"lines"|"paint"|"flat","colours":{"ink":"#..","paper":"#..",...your names},"camera":{"eye":[x,y,z],"look":[x,y,z],"lens":degrees wide,"shift":0},"light":[x,y,z],"outline":0 to 3,"ground":{"colour":name,"pattern":{...},"paths":[{"points":[[x,z],...],"width":2,"colour":name}]} or false,"sky":{"colour":name,"cloud":name,"clouds":0 to 1,"sun":{"at":[degrees right,degrees up],"size":degrees,"colour":name}},"hills":[{"colour":name,"height":degrees}],"cutout":true for a thing alone on a clear background (with "ground":false),"things":[...]}. Units are metres, y is up, x to the right, z towards the viewer. The ground is y=0. A thing stands with the middle of its base on "at":[x,y,z] and has "colour", and can have "turn", "tilt" (forward) and "lean" in degrees, "repeat":{"count":n,"step":[x,y,z]}, "glow":true for lit windows and lamps, "pattern":{"type":"bricks"|"tiles"|"planks"|"stripes"|"checks","size":metres,"colour":name} (stripes round a cylinder: add "twist":0.8,"count":1). Shapes: box, wedge, pyramid and roof (its gable faces z) with "size":[w,h,d]. cylinder and cone with r, h, top. ball with r or size. arch with size, for doors, windows and tunnels. disc and ring with r. poly with "points":[[x,y],...] and depth, for any flat outline. turned with "profile":[[radius,height],...], for bottles, lamps, cups, vases. tube with "points":[[x,y,z],...], r, end, for handles, cables, branches. tree with "kind":"round"|"tall"|"pine"|"palm", h, trunk. person with h, "pose":"stand"|"sit"|"reach", colour (coat), legs, skin, hair. A group is {"at","turn","scale","parts":[...]} and its parts are placed from the group's own base.
+How to get a good one: build each real object from 5 to 15 parts, with the parts that make it recognisable, in true proportions. 60 to 250 solids in all. Something close and cut by the edge, the subject in the middle, and hills, trees or houses behind. One subject that is clearly the largest. Camera at 1.5 to 4 metres, lens 35 to 50, aimed so the calm area lies where the page puts its text: aim higher for sky above. Light from one side, so there are long shadows. 4 to 7 colours, one strong. Make a wide one for desktop and a tall one, such as [1000,1700] with its own camera, for phones.`;
 
 export const TOOLS: Record<string, Tool> = {
   search_rules: tool({
@@ -73,11 +79,11 @@ export const TOOLS: Record<string, Tool> = {
     },
   }),
   past_work: tool({
-    description: "Open this person's own earlier projects. Without a project it lists them, newest first, with the files that tell most. With a project it lists that project's files. With a project and a path it gives the file. Use it before you design or structure anything, and again whenever you wonder how they would do something.",
-    timeoutMs: 60_000,
+    description: "Open this person's own earlier projects. Without a project it lists them, newest first, with the files that tell most. With a project it lists that project's files. With a project and a path it gives the file, or for a picture what it looks like. Use it before you design or structure anything, and again whenever you wonder how they would do something.",
+    timeoutMs: 120_000,
     input: z.object({ project: z.string().max(140).optional().describe("Name from the list, such as owner/name"), path: z.string().max(300).optional(), from_line: z.number().int().positive().optional() }),
-    label: (i) => (!i.project ? "Looking through your past projects" : i.path ? `Reading ${i.path.split("/").pop()} in your ${i.project.split("/").pop()}` : `Opening your ${i.project.split("/").pop()}`),
-    run: (i, c) => pastWork(c.userId, c, i),
+    label: (i) => (!i.project ? "Looking through your past projects" : i.path ? `${/\.(png|jpe?g|webp)$/i.test(i.path) ? "Looking at" : "Reading"} ${i.path.split("/").pop()} in your ${i.project.split("/").pop()}` : `Opening your ${i.project.split("/").pop()}`),
+    run: (i, c) => pastWork(c.userId, c, i, canSee() ? (jpeg, name) => describePage(asker(c), jpeg, name) : undefined),
   }),
   add_steps: tool({
     description: "Add steps to the plan of the open project, in the order they should be done.",
@@ -163,6 +169,44 @@ export const TOOLS: Record<string, Tool> = {
     },
     show: (o) => ({ detail: `$ ${o.command}\n${o.output}`.trim(), problem: o.exit_code === 0 ? undefined : o.exit_code === null ? "It did not finish" : `Exit code ${o.exit_code}` }),
   }),
+  draw_scene: tool({
+    description: `Draws a picture from a scene file you wrote, such as art/street.json, and saves it as public/name.webp. Solid shapes get real light, shadow, texture and ink lines, printed in a few colours, so it looks made by an illustrator. Someone then looks at it and tells you what is wrong. Change the scene and draw again until it is good. Use draft for the first tries. ${SCENE}`,
+    needs: "workspace",
+    timeoutMs: 280_000,
+    input: z.object({ scene: z.string().regex(/\.json$/).max(200), save_as: z.string().regex(/^public\/[\w\-/]+\.webp$/), shows: z.string().min(10).max(500).describe("What a stranger must recognise, and where the page puts text over it"), draft: z.boolean().default(false) }),
+    label: (i) => `Drawing ${i.save_as.split("/").pop()}${i.draft ? ", a first try" : ""}`,
+    run: async (i, c) => {
+      const drawn = await drawScene(c.userId, c.projectId!, i.scene, i.save_as, i.draft, c.signal);
+      if (!drawn.jpeg) throw new ToolError(`Not drawn. ${drawn.output}`);
+      changed(c);
+      return { drawn: i.save_as, ...(i.draft ? { note: "This is a small draft. Draw it again without draft before you finish." } : {}), seen: canSee() ? await judgeDrawing(asker(c), drawn.jpeg, i.shows).catch((error) => { if (c.signal.aborted) throw error; return "It could not be looked at this time."; }) : "No model that sees is set up." };
+    },
+    show: (o) => ({ detail: o.seen }),
+  }),
+  check_work: tool({
+    description: "Checks the finished work: every rule of the person against the real files, and the running page against what they sent and their own earlier work, by someone who can see it. You must pass this before you finish. Fix everything in must_fix, then call it again.",
+    needs: "workspace",
+    timeoutMs: 280_000,
+    input: z.object({ page: z.string().regex(/^\/[\w\-./?=&%]*$/).default("/").describe("The page that matters most") }),
+    label: () => "Checking the work against your rules",
+    run: async (i, c) => {
+      const project = (await getProject(c.userId, c.projectId!))!, state = (c.check ??= { due: true, times: 0 });
+      const checks = (await listCommands(c.userId, c.projectId!, 8)).map((x) => `${x.purpose}: exit code ${x.exit_code}`).join("\n");
+      const quiet = async <T,>(work: Promise<T>) => work.catch((error) => { if (c.signal.aborted) throw error; console.error("a check gave no answer", error); return undefined; });
+      const [rules, page] = await Promise.all([
+        quiet(readProject(c.userId, c.projectId!, c.signal).then((files) => judgeRules(asker(c), c.rules, files, { goal: project.goal, checks }))),
+        project.app_url && canSee() ? quiet(view(c.userId, c.projectId!, i.page, [], c.signal).then((v) => judgePage(asker(c), v.shots, { inspiration: (c.inspiration ?? []).map((p) => p.jpeg), theirs: seenPictures(c) }, { goal: project.goal, rules: c.rules.filter((r) => r.category === "design") }))) : undefined,
+      ]);
+      const broken = rules?.filter((r) => r.holds === "no") ?? [], times = ++state.times, good = !page || page.score >= 8;
+      const must = [...broken.map((r) => `Rule "${r.rule.statement}" is broken${r.where ? ` in ${r.where}` : ""}. ${r.fix}`), ...(good ? [] : page!.must_fix)];
+      // Four rounds are enough. What is left then goes into the report, in the open.
+      const passed = !must.length && Boolean(rules || page), last = times >= 4;
+      state.due = !(passed || last);
+      return { passed, design_score: page?.score, kept: rules?.filter((r) => r.holds === "yes").map((r) => ({ rule: r.rule.statement, where: r.where })), must_fix: must, ...(good && page?.must_fix.length ? { could_be_better: page.must_fix } : {}),
+        ...(rules ? {} : { note: "The rules could not be checked this time. Call it again." }), ...(last && !passed ? { last_round: "Fix what you can now, check that the app still works, and name in the report what is left." } : {}) };
+    },
+    show: (o) => ({ detail: [o.design_score !== undefined && `Design: ${o.design_score} of 10`, o.kept?.length && `Rules it follows:\n${o.kept.map((r: { rule: string; where: string }) => `- ${r.rule}${r.where ? ` (${r.where})` : ""}`).join("\n")}`, o.must_fix.length && `To fix:\n${o.must_fix.map((m: string) => `- ${m}`).join("\n")}`].filter(Boolean).join("\n\n") }),
+  }),
   start_app: tool({
     description: "Start the built app and keep it running. The command must serve on port 8080 and address 0.0.0.0, for example: npx next start -p 8080 -H 0.0.0.0. It then opens a page in a real browser on a phone and a wide screen, and gives you the reply and what to improve, or the server log when it fails. Call it again to restart the app. Never start, stop or kill a server with run_command.",
     needs: "workspace",
@@ -216,6 +260,7 @@ async function store(c: Context, given: string, content: string, ids: string[], 
   const problem = syntaxProblem(path, content);
   if (problem) throw new ToolError(`Not saved, because of a syntax error. ${problem}`);
   await writeFile(c.userId, c.projectId!, path, content, c.signal);
+  changed(c);
   const reasons = [...new Set(ids)].flatMap((id) => c.rules[Number(id.replace(/^R/i, "")) - 1] ?? []);
   const model = like ? modelFor(c, like) : undefined;
   await saveFile(c.userId, c.projectId!, path, content, [

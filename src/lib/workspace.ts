@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { BROWSER_CHECK } from "./browser-check";
@@ -155,6 +156,20 @@ export async function inspect(userId: string, projectId: string, path: string, s
     console.error("browser check gave no result", text.slice(0, 300));
     throw new WorkspaceError("The browser check gave no result.");
   }
+}
+
+const SHARP = "sharp@0.35";
+/** Draws a scene file with CAD's drawing tool and gives a small picture of it back. */
+export async function drawScene(userId: string, projectId: string, scene: string, target: string, draft: boolean, signal?: AbortSignal): Promise<{ jpeg?: string; output: string }> {
+  const name = await openWorkspace(userId), kit = "/home/sprite/tools/draw";
+  await expectOk(await api("PUT", `/sprites/${name}/fs/write?path=${encodeURIComponent(`${kit}/scene.mjs`)}&mkdirParents=true`, readFileSync(path.join(process.cwd(), "scripts/scene.mjs"), "utf8"), signal), "save the drawing tool");
+  const response = await expectOk(await api("POST", `/sprites/${name}/exec`, {
+    argv: ["/bin/bash", "-lc", `cd "$1" && { [ -d node_modules/sharp ] || npm install --no-audit --no-fund ${SHARP} >/dev/null 2>&1; } && mkdir -p "$(dirname "$2/$4")" && rm -f preview.jpg && if node scene.mjs "$2/$3" "$2/$4" preview.jpg $5 > out.txt 2>&1; then echo "OK $(base64 -w0 preview.jpg)"; else head -c 1500 out.txt; fi`,
+      "cad", kit, folder(projectId), inside(scene), inside(target), draft ? "--draft" : ""],
+    timeout_ms: 200_000,
+  }, signal), "draw the picture");
+  const text = (await printed(response)).trim(), jpeg = picture.safeParse(text.slice(3));
+  return text.startsWith("OK ") && jpeg.success ? { jpeg: jpeg.data, output: "Drawn." } : { output: text.slice(0, 1500) || "The drawing tool gave no answer." };
 }
 
 /** True for commands that may open the app's database or replace its built files. Too often is only a short wait. Too rarely loses data. */

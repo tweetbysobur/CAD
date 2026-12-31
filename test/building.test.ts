@@ -77,6 +77,9 @@ describe("building", () => {
       { toolCalls: [call("add_steps", { steps: ["Write the app"] }), call("write_file", { path: "../../escape", content: "x", rules: [] })] },
       { toolCalls: [call("write_file", { path: "src/task-list.tsx", content: "export {}", rules: ["R1", "R99", "junk"] }), call("run_command", { command: "npm test", purpose: "Run the tests" }), call("set_step", { number: 1, status: "failed", note: "A test fails" })] },
       { text: "One test fails." },
+      { toolCalls: [call("check_work", {})] },
+      { text: '{"rules":[{"id":"R1","holds":"yes","where":"src/task-list.tsx"}]}' },
+      { text: "One test fails. The rules hold." },
     );
     onCommand = { "src/task-list.tsx": "export {} // patched by a command" };
     const r = await startRun(ada.id, "Build a task app", {}, model);
@@ -84,7 +87,11 @@ describe("building", () => {
     expect(seen[1]!.messages[0]!.content).toContain("R1 [code] Name React files in kebab-case");
     const [turn] = await transcript(ada.id, r.conversationId);
     const tools = turn!.parts.filter((p) => p.type === "tool");
-    expect(tools.map((t) => t.state)).toEqual(["ok", "ok", "failed", "ok", "failed", "ok"]);
+    expect(tools.map((t) => t.state)).toEqual(["ok", "ok", "failed", "ok", "failed", "ok", "ok", "ok"]);
+    // It called itself finished with unchecked changes, so CAD sent it back.
+    expect(seen[4]!.messages.at(-1)!.content).toContain("Call check_work now");
+    expect(tools[7]).toMatchObject({ label: "Checking the work against your rules", detail: "Rules it follows:\n- Name React files in kebab-case (src/task-list.tsx)" });
+    expect(turn!.parts.at(-1)).toMatchObject({ text: "One test fails. The rules hold." });
     expect(tools[4]).toMatchObject({ label: "Run the tests", problem: "Exit code 1", detail: "$ npm test\n1 failed" });
     const { project_id: id } = (await (await import("@/lib/db")).one<{ project_id: string }>("SELECT project_id FROM conversations WHERE id = $1", [r.conversationId]))!;
     expect((await listFiles(ada.id, id)).map((f) => f.path)).toEqual(["src/task-list.tsx"]);

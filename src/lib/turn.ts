@@ -1,5 +1,5 @@
 export type Part = { type: "text"; text: string } | { type: "tool"; id: string; label: string; state: "running" | "ok" | "failed"; problem?: string; detail?: string };
-export type Turn = { id: string; instruction: string; status: string; error: string | null; rules: { id: string; statement: string }[]; parts: Part[] };
+export type Turn = { id: string; instruction: string; status: string; error: string | null; rules: { id: string; statement: string }[]; parts: Part[]; /** Addresses of pictures the person sent along. */ pictures?: string[] };
 export type RunEvent = { type: string; data: any };
 
 /** Adds one event to a turn. The page and the server share it, so a reload shows the same thing. */

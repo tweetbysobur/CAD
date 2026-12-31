@@ -26,13 +26,26 @@ export const getPicture = (userId: string, projectId: string, screen: string) =>
 
 /** Looks at the running app in a real browser. It keeps pictures of the front page as a visitor first sees it, and others only until there is one. */
 export async function look(userId: string, projectId: string, path: string, steps: Step[], signal?: AbortSignal) {
+  const { shots: _, ...seen } = await view(userId, projectId, path, steps, signal);
+  return seen;
+}
+/** The same, with the pictures. */
+export async function view(userId: string, projectId: string, path: string, steps: Step[], signal?: AbortSignal) {
   const { shots, ...seen } = await inspect(userId, projectId, path, steps, signal);
   const front = path === "/" && !steps.length;
   for (const [screen, jpeg] of Object.entries(shots)) {
     await query(`INSERT INTO project_pictures (user_id, project_id, screen, jpeg) VALUES ($1, $2, $3, $4)
       ON CONFLICT (project_id, screen) ${front ? "DO UPDATE SET jpeg = EXCLUDED.jpeg, taken_at = now()" : "DO NOTHING"}`, [userId, projectId, screen, jpeg]);
   }
-  return seen;
+  return { ...seen, shots };
+}
+
+/** The project as it is now, code before everything else, for a check against the rules. */
+export async function readProject(userId: string, projectId: string, signal?: AbortSignal): Promise<{ path: string; content: string }[]> {
+  const names = (await listFiles(userId, projectId)).map((f) => f.path).filter((p) => !p.startsWith("art/"));
+  const order = (p: string) => (/(^|\/)docs\//.test(p) ? 2 : /test|spec/.test(p) ? 1 : 0);
+  const now = await readWorkspaceFiles(userId, projectId, names, signal);
+  return names.sort((a, b) => order(a) - order(b)).flatMap((path) => (now.has(path) ? [{ path, content: now.get(path)! }] : []));
 }
 
 /** Puts the kept files back when the workspace has none of them, which happens when it was replaced. Says how many. */

@@ -64,6 +64,10 @@ export async function readFile(s: Snapshot, path: string): Promise<string> {
   return (await get(`/repos/${s.repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${s.sha}`, true)).text();
 }
 
+export async function readBytes(s: Snapshot, path: string): Promise<Buffer> {
+  return Buffer.from(await (await get(`/repos/${s.repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${s.sha}`, true)).arrayBuffer());
+}
+
 export const fileUrl = (s: Pick<Snapshot, "repo" | "sha">, path: string, line?: number) =>
   `https://github.com/${s.repo}/blob/${s.sha}/${path.split("/").map(encodeURIComponent).join("/")}${line ? `#L${line}` : ""}`;
 export const commitUrl = (s: Pick<Snapshot, "repo">, sha: string) => `https://github.com/${s.repo}/commit/${sha}`;

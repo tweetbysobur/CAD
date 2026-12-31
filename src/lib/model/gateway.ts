@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 
 /** The kind of work a call is for. Each provider says which of its models does each job. */
-export type Job = "chat" | "plan" | "code";
+export type Job = "chat" | "plan" | "code" | "look";
 
 /** A model name, and how long a thinking model may think, if it takes that setting. */
 const choice = z.union([z.string(), z.object({ model: z.string(), effort: z.string() })]).transform((c) => (typeof c === "string" ? { model: c, effort: undefined } : c));
@@ -12,7 +12,7 @@ const providers = z.array(z.object({
   baseUrl: z.url(),
   /** Name of the variable that holds the key. Leave it out behind a Sprites connector, which adds the key itself. */
   apiKeyEnv: z.string().optional(),
-  models: z.object({ chat: choice, plan: choice, code: choice }),
+  models: z.object({ chat: choice, plan: choice, code: choice, /** A model that takes pictures. Without one, CAD builds without seeing its work. */ look: choice.optional() }),
 })).min(1);
 export type Provider = z.infer<typeof providers>[number];
 
@@ -22,9 +22,12 @@ export function loadProviders(): Provider[] {
   return text ? providers.parse(JSON.parse(text)) : [];
 }
 
+/** Whether any provider can look at pictures. */
+export const canSee = () => loadProviders().some((p) => p.models.look);
+
 export type ToolCall = { id: string; name: string; arguments: string };
 export type ChatMessage =
-  | { role: "system" | "user"; content: string }
+  | { role: "system" | "user"; content: string; /** JPEG, as base64. */ images?: string[] }
   | { role: "assistant"; content: string; toolCalls?: ToolCall[] }
   | { role: "tool"; content: string; toolCallId: string };
 export type ToolSpec = { name: string; description: string; parameters: unknown };
@@ -44,6 +47,8 @@ const SILENCE_MS = 90_000;
 /** Tries each provider in order. It moves on only while nothing has been shown to the person yet. */
 export async function complete(request: Request, list = loadProviders(), wait = (ms: number) => new Promise((r) => setTimeout(r, ms))): Promise<Reply> {
   if (!list.length) throw new ModelError("No model is set up yet. Add one with CAD_PROVIDERS.", false);
+  list = list.filter((p) => p.models[request.job]);
+  if (!list.length) throw new ModelError("No model that can look at pictures is set up.", false);
   let problem: unknown;
   for (const provider of list) {
     for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
@@ -66,6 +71,7 @@ const wire = (m: ChatMessage) => {
   if (m.role === "assistant" && m.toolCalls?.length) {
     return { role: "assistant", content: m.content, tool_calls: m.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.arguments } })) };
   }
+  if (m.role === "user" && m.images?.length) return { role: "user", content: [...m.images.map((i) => ({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${i}` } })), { type: "text", text: m.content }] };
   return { role: m.role, content: m.content };
 };
 
@@ -76,7 +82,7 @@ type Chunk = {
 };
 
 async function call(provider: Provider, request: Request): Promise<Reply> {
-  const { model, effort } = provider.models[request.job];
+  const { model, effort } = provider.models[request.job]!;
   const key = provider.apiKeyEnv ? process.env[provider.apiKeyEnv] : undefined;
   if (provider.apiKeyEnv && !key) throw new ModelError(`${provider.id} has no key. Set ${provider.apiKeyEnv}.`, false);
 
