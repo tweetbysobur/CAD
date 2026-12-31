@@ -11,3 +11,6 @@
 9. **One file for each write.** A list of files in one call came back malformed too often.
 10. **CAD opens real past projects before it designs.** Rules alone gave correct but plain apps. A short rule cannot carry how a hero is composed or how a table looks, and the file can.
 11. **The street is the product.** Each house is a finished project, all in one style. The compass draws the next one, and it rises with the finished steps. There is one light theme, because the drawing is made for it.
+12. **CAD must see.** The building model reads only text, and it drew a chair like a stick figure without knowing. A second model looks at every drawing and at the finished page, beside the person's own work.
+13. **Pictures are drawn from solid shapes, not by hand.** A text model is good at saying where a box stands and bad at drawing curves. The tool does light, shadow and print.
+14. **The run cannot end before the rules are checked.** A separate call that did not write the code goes through every rule. After four rounds CAD stops and says what is left.

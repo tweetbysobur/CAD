@@ -18,6 +18,10 @@ Built for Fly.io Hack-mas 2026. All code in this repository was written during t
 | Learning from GitHub: reads the repositories you choose, finds habits and written rules, links each to its line | Working |
 | Learning from Box: reads the .md and .txt documents you choose, and links each rule to its document | Built and tested against a stand-in. Not yet used with a real Box account |
 | Studying your past work: during a build it opens files in the projects it learned from, and names the ones it modelled a new file on | Working |
+| Inspiration: attach up to 4 pictures, and CAD looks at them and follows them | Built. Being tried now |
+| Seeing: CAD looks at pictures in your repositories and at its own pages, and corrects what falls short | Built. Being tried now |
+| Drawing: `scripts/scene.mjs` turns a list of solid shapes into a printed scene with real light and shadow | Built. Being tried now |
+| Rule check: every rule is held against the real files before CAD calls the work done | Built. Being tried now |
 | Building: writes documents and code in a Fly.io Sprite, runs checks, starts the app, and shows the rules behind each file | Working |
 | Sharing: a read only page of one project, for people without an account. Private until you share it | Working |
 

@@ -19,16 +19,16 @@ export default async function Page() {
   const learned = rules.length > 0, at = running && projects.find((p) => p.working);
   return (
     <div className="space-y-12">
-      <section className="plot flex min-h-[min(600px,72dvh)] flex-col items-center px-4 pt-[clamp(36px,9dvh,84px)] pb-80 sm:px-8 md:pb-72">
+      <section className="plot flex min-h-[min(600px,72dvh)] flex-col items-center px-4 pt-[clamp(32px,7dvh,60px)] pb-88 sm:px-8 md:pb-80">
         <div className="absolute inset-0 -z-10 md:hidden"><Street crop="1180 0 840 1400" built={at?.total ? at.done / at.total : 0} walking={Boolean(running)} /></div>
-        <div className="absolute inset-0 -z-10 max-md:hidden"><Street crop="1180 0 840 1400" built={at?.total ? at.done / at.total : 0} walking={Boolean(running)} /></div>
+        <div className="absolute inset-0 -z-10 max-md:hidden"><Street crop="388 40 1773 1340" built={at?.total ? at.done / at.total : 0} walking={Boolean(running)} /></div>
         <h1 className="on max-w-[18ch] text-center text-[clamp(32px,4.4vw,48px)] leading-[1.04] tracking-[-0.045em]">{running ? "CAD is working" : learned ? "What do you want to build?" : "First, show CAD how you build"}</h1>
         {running ? (
           <div className="on mt-4 flex max-w-xl flex-col items-center gap-5 text-center"><p className="line-clamp-2">{running.instruction}</p><Link href={`/workspace/${running.conversation_id}`} className="btn">Watch it</Link></div>
         ) : learned ? (
           <div className="on mt-6 w-full max-w-2xl space-y-3 text-center">
             <Conversation initial={[]} opens />
-            <p>It follows <Link href="/profile" className="font-medium text-mat-text underline underline-offset-3">{rules.length} {rules.length === 1 ? "rule" : "rules"} of yours</Link> and opens your past projects while it works.</p>
+            <p>It follows your <Link href="/profile" className="font-medium text-mat-text underline underline-offset-3">{rules.length} {rules.length === 1 ? "rule" : "rules"}</Link></p>
           </div>
         ) : (
           <div className="on mt-4 flex max-w-xl flex-col items-center gap-5 text-center">

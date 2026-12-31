@@ -5,7 +5,7 @@ import { PLOT, Street } from "./street";
 const STEPS = [
   { shot: "learn", title: "Show CAD your work", text: "Choose the repositories you are proud of. CAD reads them and never changes them.", alt: "The Learn from GitHub page with a list of repositories and some of them chosen" },
   { shot: "rules", title: "Check what it learned", text: "You get rules in plain words. Each one links to the line it came from.", alt: "The Your rules page, a list of rules with links to the lines they came from" },
-  { shot: "working", title: "Say what you want", text: "Type one sentence. CAD opens your closest projects, plans, writes, tests and fixes. The house goes up as steps finish.", alt: "CAD at work on a booking app, with the steps it has finished" },
+  { shot: "working", title: "Say what you want", text: "Type a sentence, or add a picture of what you have in mind. CAD opens your closest projects, then plans, writes and tests.", alt: "CAD at work on a booking app, with the steps it has finished" },
   { shot: "done", title: "Open your app", text: "It is running on its own address, and CAD has already used it in a real browser.", alt: "A finished booking app with a button to open it" },
 ] as const;
 

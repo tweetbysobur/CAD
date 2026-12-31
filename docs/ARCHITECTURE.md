@@ -26,6 +26,8 @@ flowchart LR
 | Model gateway: job routing, streaming, retry, fallback, usage | `src/lib/model/gateway.ts` |
 | Rules: what CAD knows, and finding what bears on a request | `src/lib/rules.ts` |
 | Learning: GitHub client, habits, written rules | `src/lib/learn/` |
+| Seeing pictures and pages, and the check against every rule | `src/lib/agent/eye.ts` |
+| Drawing scenes in the workspace | `scripts/scene.mjs` |
 | Opening past projects during a build | `src/lib/learn/past.ts` |
 | The street drawing | `scripts/street.py`, `src/components/street.tsx` |
 | Holding the Sprite awake during work | `src/lib/awake.ts` |

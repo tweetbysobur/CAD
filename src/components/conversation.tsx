@@ -108,7 +108,7 @@ export function Conversation({ id, initial, projectId, opens = false, result, pl
         className={`sheet p-2.5 text-left focus-within:ring-2 focus-within:ring-mat ${over ? "ring-2 ring-mat" : "ring-1 ring-line"} ${opens ? "" : "sticky bottom-[max(16px,env(safe-area-inset-bottom))]"}`}>
         {pictures.length > 0 && (
           <ul className="flex flex-wrap gap-2 px-1 pt-1 pb-2.5" aria-label="Pictures you send along">{pictures.map((p, i) => (
-            <li key={i} className="relative"><img src={p} alt={`Picture ${i + 1}`} className="h-20 w-auto max-w-40 rounded-[10px] object-cover object-top" />
+            <li key={i} className="relative"><img src={p} alt={`Picture ${i + 1}`} className="size-20 rounded-[10px] object-cover object-top" />
               <button type="button" aria-label={`Take out picture ${i + 1}`} onClick={() => setPictures((now) => now.filter((_, k) => k !== i))} className="absolute top-0 right-0 grid size-8 place-items-center rounded-tr-[10px] rounded-bl-[10px] bg-ink text-white hover:bg-mat"><Icon name="close" size={16} /></button></li>))}
           </ul>
         )}
@@ -161,7 +161,7 @@ function TurnView({ turn }: { turn: Turn }) {
   return (
     <article className="space-y-4">
       <h2 className="w-fit max-w-prose rounded-[16px] rounded-bl-[4px] bg-mat px-4 py-2.5 text-[17px] leading-snug font-medium tracking-[-0.01em] whitespace-pre-wrap text-white wrap-anywhere">{turn.instruction}</h2>
-      {Boolean(turn.pictures?.length) && <ul className="flex flex-wrap gap-2" aria-label="Pictures you sent">{turn.pictures!.map((p, i) => <li key={i}><a href={p} target="_blank" rel="noreferrer"><img src={p} alt={`Picture ${i + 1} you sent`} className="h-32 w-auto max-w-56 rounded-[12px] object-cover object-top" /></a></li>)}</ul>}
+      {Boolean(turn.pictures?.length) && <ul className="flex flex-wrap gap-2" aria-label="Pictures you sent">{turn.pictures!.map((p, i) => <li key={i}><a href={p} target="_blank" rel="noreferrer"><img src={p} alt={`Picture ${i + 1} you sent`} className="size-36 rounded-[12px] object-cover object-top" /></a></li>)}</ul>}
       {turn.rules.length > 0 && (
         <details className="text-sm text-soft">
           <summary className="w-fit text-mat-text">Working from {turn.rules.length} of your rules</summary>
