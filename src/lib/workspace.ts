@@ -83,13 +83,15 @@ export async function writeFile(userId: string, projectId: string, file: string,
 
 /** Everything a command printed, uncut. */
 async function printed(response: Response): Promise<string> {
-  let text = "";
+  let text = "", failed = "";
   for (const line of (await response.text()).split("\n")) {
     if (!line.trim()) continue;
     const event = JSON.parse(line) as { type: string; data?: string; error?: { code: string } };
     if (event.type === "stdout") text += event.data ?? "";
-    if (event.type === "error") console.error("a workspace command did not run", event.error);
+    if (event.type === "error") { console.error("a workspace command did not run", event.error); failed = event.error?.code ?? "unknown"; }
   }
+  // An empty answer once hid that no full-size picture was ever drawn.
+  if (failed && !text) throw new WorkspaceError(`The workspace refused a command (${failed}).`);
   return text;
 }
 
@@ -165,7 +167,7 @@ export async function drawScene(userId: string, projectId: string, scene: string
   await expectOk(await api("PUT", `/sprites/${name}/fs/write?path=${encodeURIComponent(`${kit}/scene.mjs`)}&mkdirParents=true`, readFileSync(path.join(process.cwd(), "scripts/scene.mjs"), "utf8"), signal), "save the drawing tool");
   const response = await expectOk(await api("POST", `/sprites/${name}/exec`, {
     argv: ["/bin/bash", "-lc", `cd "$1" && { [ -d node_modules/sharp ] || npm install --no-audit --no-fund ${SHARP} >/dev/null 2>&1; } && mkdir -p "$(dirname "$2/$4")" && rm -f preview.jpg && if node scene.mjs "$2/$3" "$2/$4" preview.jpg $5 > out.txt 2>&1; then echo "OK $(base64 -w0 preview.jpg)"; else head -c 1500 out.txt; fi`,
-      "cad", kit, folder(projectId), inside(scene), inside(target), draft ? "--draft" : ""],
+      "cad", kit, folder(projectId), inside(scene), inside(target), draft ? "--draft" : "--full"],
     timeout_ms: 200_000,
   }, signal), "draw the picture");
   const text = (await printed(response)).trim(), jpeg = picture.safeParse(text.slice(3));

@@ -55,6 +55,14 @@ describe("the check of the work", () => {
     expect(asked.images).toEqual(["W", "P", "I", "A", "B"]);
     await run.finished;
   });
+  it("cannot pass a page with a plain fault, however kind the score is", async () => {
+    const run = await startRun(ada.id, "x", {}, async () => reply("ok"));
+    const c = { userId: ada.id, runId: run.id, signal: new AbortController().signal, model: async () => reply('{"can_do_it":false,"has_picture":false,"filled":true,"readable":true,"finished":true,"score":9,"must_fix":[]}') };
+    const page = await judgePage(c, { wide: "W" }, { inspiration: [], theirs: [] }, { goal: "g", rules: [] });
+    expect(page!.score).toBe(5);
+    expect(page!.must_fix.map((m) => m.split(":")[0])).toEqual(["First screen", "First screen"]);
+    await run.finished;
+  });
   it("gives nothing for an answer that is not in the asked form", () => {
     expect(parsed(z.object({ score: z.number() }), "I like it")).toBeUndefined();
   });

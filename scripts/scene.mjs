@@ -292,7 +292,7 @@ export async function draw(scene, draft = false) {
 
 if (!isMainThread) parentPort.on("message", ([y0, y1]) => parentPort.postMessage({ y0, part: strip(workerData.scene, workerData.W, workerData.H, y0, y1) }));
 else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const draft = process.argv.includes("--draft"), [source, target, preview] = process.argv.slice(2).filter((a) => a !== "--draft");
+  const draft = process.argv.includes("--draft"), [source, target, preview] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
   try {
     const { data, W, H, deep } = await draw(JSON.parse(readFileSync(source, "utf8")), draft), sharp = createRequire(import.meta.url)("sharp"), raw = { raw: { width: W, height: H, channels: deep } };
     await sharp(data, raw).webp({ quality: 82 }).toFile(target);

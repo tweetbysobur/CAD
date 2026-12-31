@@ -11,7 +11,7 @@ import { CATEGORIES, category, findRules, stateRule, statement, type Rule } from
 import { syntaxProblem } from "../syntax";
 import { inside, MAX_SECONDS, readWorkspaceFile, needsAppPaused, openWorkspace, run, serve, WorkspaceError, whileAppPaused, workspaceReady, writeFile } from "../workspace";
 
-export type Context = { userId: string; runId: string; conversationId: string; projectId: string | null; rules: Rule[]; signal: AbortSignal; model?: Model; /** Pictures the person sent, and what CAD saw in them. */ inspiration?: { jpeg: string; notes: string }[]; /** Where the check of the work stands. */ check?: { due: boolean; times: number }; /** The pictures drawn in this run, and how often. */ drawings?: Drawings };
+export type Context = { userId: string; runId: string; conversationId: string; projectId: string | null; rules: Rule[]; signal: AbortSignal; model?: Model; /** Pictures the person sent, and what CAD saw in them. */ inspiration?: { jpeg: string; notes: string }[]; /** Where the check of the work stands. */ check?: { due: boolean; times: number; /** Rules that held in an earlier round. */ held?: Set<string> }; /** The pictures drawn in this run, and how often. */ drawings?: Drawings };
 
 type Tool<S extends z.ZodType = z.ZodType> = {
   description: string;
@@ -29,10 +29,11 @@ const tool = <S extends z.ZodType>(t: Tool<S>) => t as unknown as Tool;
 
 export class ToolError extends Error {}
 const told = (error: unknown): never => { throw error instanceof LimitError ? new ToolError(error.message) : error; };
+const ROUNDS = 4;
 /** Faults a browser can measure. No opinion about the design outweighs them. */
 const BROKEN = /Cut off at the right|wider than the screen|did not open|no working styles|do not load|Error in the page|^[45]\d\d for /;
 const asker = (c: Context): Asker => ({ userId: c.userId, runId: c.runId, signal: c.signal, model: c.model });
-const changed = (c: Context) => { (c.check ??= { due: true, times: 0 }).due = c.check.times < 4; };
+const changed = (c: Context) => { (c.check ??= { due: true, times: 0 }).due = c.check.times < ROUNDS; };
 
 const SCENE = `The scene file: {"size":[2000,1200],"style":"dots"|"lines"|"paint"|"flat","colours":{"ink":"#..","paper":"#..",...your names},"camera":{"eye":[x,y,z],"look":[x,y,z],"lens":degrees wide,"shift":0},"light":[x,y,z],"outline":0 to 3,"ground":{"colour":name,"pattern":{...},"paths":[{"points":[[x,z],...],"width":2,"colour":name}]} or false,"sky":{"colour":name,"cloud":name,"clouds":0 to 1,"sun":{"at":[degrees right,degrees up],"size":degrees,"colour":name}},"hills":[{"colour":name,"height":degrees}],"cutout":true for a thing alone on a clear background (with "ground":false),"things":[...]}. Units are metres, y is up, x to the right, z towards the viewer. The ground is y=0. A thing stands with the middle of its base on "at":[x,y,z] and has "colour", and can have "turn", "tilt" (forward) and "lean" in degrees, "repeat":{"count":n,"step":[x,y,z]}, "glow":true for lit windows and lamps, "pattern":{"type":"bricks"|"tiles"|"planks"|"stripes"|"checks","size":metres,"colour":name} (stripes round a cylinder: add "twist":0.8,"count":1). Shapes: box, wedge, pyramid and roof (its gable faces z) with "size":[w,h,d]. cylinder and cone with r, h, top. ball with r or size. arch with size, for doors, windows and tunnels. disc and ring with r. poly with "points":[[x,y],...] and depth, for any flat outline. turned with "profile":[[radius,height],...], for bottles, lamps, cups, vases. tube with "points":[[x,y,z],...], r, end, for handles, cables, branches. tree with "kind":"round"|"tall"|"pine"|"palm", h, trunk. person with h, "pose":"stand"|"sit"|"reach", colour (coat), legs, skin, hair. A group is {"at","turn","scale","parts":[...]} and its parts are placed from the group's own base.
 How to get a good one: build each real object from 5 to 15 parts, with the parts that make it recognisable, in true proportions. 60 to 250 solids in all. Something close and cut by the edge, the subject in the middle, and hills, trees or houses behind. One subject that is clearly the largest. Camera at 1.5 to 4 metres, lens 35 to 50, aimed so the calm area lies where the page puts its text: aim higher for sky above. Light from one side, so there are long shadows. 4 to 7 colours, one strong. Make a wide one for desktop and a tall one, such as [1000,1700] with its own camera, for phones.`;
@@ -201,6 +202,7 @@ export const TOOLS: Record<string, Tool> = {
     label: () => "Checking the work against your rules",
     run: async (i, c) => {
       const project = (await getProject(c.userId, c.projectId!))!, state = (c.check ??= { due: true, times: 0 });
+      if (state.times >= ROUNDS) { state.due = false; return { settled: true, kept: [], must_fix: [], note: `The work was checked ${ROUNDS} times, which is the most. Make sure the app still builds and runs, then give your report and name what is left.` }; }
       const checks = (await listCommands(c.userId, c.projectId!, 8)).map((x) => `${x.purpose}: exit code ${x.exit_code}`).join("\n");
       const quiet = async <T,>(work: Promise<T>) => work.catch((error) => { if (c.signal.aborted) throw error; console.error("a check gave no answer", error); return undefined; });
       const [rules, seen] = await Promise.all([
@@ -208,16 +210,20 @@ export const TOOLS: Record<string, Tool> = {
         project.app_url && canSee() ? quiet(view(c.userId, c.projectId!, i.page, [], c.signal).then(async (v) => ({ hard: v.problems.filter((p) => BROKEN.test(p)), opinion: await quiet(judgePage(asker(c), v.shots, { inspiration: (c.inspiration ?? []).map((p) => p.jpeg), theirs: seenPictures(c) }, { goal: project.goal, rules: c.rules.filter((r) => r.category === "design") })) }))) : undefined,
       ]);
       const page = seen?.opinion, hard = seen?.hard ?? [];
-      const broken = rules?.filter((r) => r.holds === "no") ?? [], times = ++state.times, good = !page || page.score >= 8;
+      // A rule that held before and now fails is the judge changing its mind more often than new damage, so it is only advice.
+      const held = (state.held ??= new Set()), failing = rules?.filter((r) => r.holds === "no") ?? [], broken = failing.filter((r) => !held.has(r.rule.id));
+      const wavering = failing.filter((r) => held.has(r.rule.id)).map((r) => `${r.rule.statement} ${r.fix}`);
+      rules?.forEach((r) => r.holds === "yes" && held.add(r.rule.id));
+      const times = ++state.times, good = !page || page.score >= 8;
       const must = [...hard.map((p) => `The page is broken. ${p}`), ...broken.map((r) => `Rule "${r.rule.statement}" is broken${r.where ? ` in ${r.where}` : ""}. ${r.fix}`), ...(good ? [] : page!.must_fix)];
-      // Four rounds are enough. What is left then goes into the report, in the open.
-      const passed = !must.length && Boolean(rules || seen), last = times >= 4;
+      // What is left after the last round goes into the report, in the open.
+      const passed = !must.length && Boolean(rules || seen), last = times >= ROUNDS;
       state.due = !(passed || last);
       if (!good && !last) drawAgain(c.drawings);
-      return { passed, design_score: page?.score, kept: rules?.filter((r) => r.holds === "yes").map((r) => ({ rule: r.rule.statement, where: r.where })), must_fix: must, ...(good && page?.must_fix.length ? { could_be_better: page.must_fix } : {}),
+      return { passed, design_score: page?.score, kept: rules?.filter((r) => r.holds === "yes").map((r) => ({ rule: r.rule.statement, where: r.where })), must_fix: must, ...((good && page?.must_fix.length) || wavering.length ? { could_be_better: [...(good ? page?.must_fix ?? [] : []), ...wavering] } : {}),
         ...(rules ? {} : { note: "The rules could not be checked this time. Call it again." }), ...(last && !passed ? { last_round: "Fix what you can now, check that the app still works, and name in the report what is left." } : {}) };
     },
-    show: (o) => ({ detail: [o.design_score !== undefined && `Design: ${o.design_score} of 10`, o.kept?.length && `Rules it follows:\n${o.kept.map((r: { rule: string; where: string }) => `- ${r.rule}${r.where ? ` (${r.where})` : ""}`).join("\n")}`, o.must_fix.length && `To fix:\n${o.must_fix.map((m: string) => `- ${m}`).join("\n")}`].filter(Boolean).join("\n\n") }),
+    show: (o) => ({ detail: [o.design_score !== undefined && `Design: ${o.design_score} of 10`, o.kept?.length && `Rules it follows:\n${o.kept.map((r: { rule: string; where: string }) => `- ${r.rule}${r.where ? ` (${r.where})` : ""}`).join("\n")}`, o.note, o.must_fix.length && `To fix:\n${o.must_fix.map((m: string) => `- ${m}`).join("\n")}`].filter(Boolean).join("\n\n") }),
   }),
   start_app: tool({
     description: "Start the built app and keep it running. The command must serve on port 8080 and address 0.0.0.0, for example: npx next start -p 8080 -H 0.0.0.0. It then opens a page in a real browser on a phone and a wide screen, and gives you the reply and what to improve, or the server log when it fails. Call it again to restart the app. Never start, stop or kill a server with run_command.",

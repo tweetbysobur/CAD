@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { canSee } from "../model/gateway";
 import { drawScene, readWorkspaceFile, writeFile } from "../workspace";
 import { judgeDrawing, type Asker, type DrawingOpinion } from "./eye";
@@ -12,6 +13,13 @@ export type Drawings = Map<string, Picture>;
 type Where = Asker & { projectId: string; drawings: Drawings };
 
 const total = (d: Drawings) => [...d.values()].reduce((n, p) => n + p.tries, 0);
+/** Told to the judge, who has called a tall picture wide and sent the drawer in circles. */
+async function format(jpeg: string): Promise<string> {
+  try {
+    const { width = 0, height = 0 } = await sharp(Buffer.from(jpeg, "base64")).metadata();
+    return width > height ? "wide, for a computer" : width < height ? "tall, for a phone" : "square";
+  } catch { return ""; }
+}
 /** A check that found the page weak opens the pictures again, a little. */
 export const drawAgain = (d: Drawings | undefined) => d?.forEach((p) => { p.allowed = p.tries + MORE; });
 
@@ -25,19 +33,19 @@ export async function drawPicture(c: Where, i: { scene: string; save_as: string;
   const drawn = await paint(i.draft);
   if (!drawn.jpeg) return { failed: drawn.output };
   const last = ++p.tries >= p.allowed || total(c.drawings) >= ALL_TRIES;
-  const found: DrawingOpinion | undefined = canSee() || c.model ? await judgeDrawing(c, drawn.jpeg, i.shows, p.notes).catch((error) => { if (c.signal.aborted) throw error; console.error("a drawing could not be looked at", error); return undefined; }) : undefined;
+  const found: DrawingOpinion | undefined = canSee() || c.model ? await judgeDrawing(c, drawn.jpeg, i.shows, p.notes, await format(drawn.jpeg)).catch((error) => { if (c.signal.aborted) throw error; console.error("a drawing could not be looked at", error); return undefined; }) : undefined;
   const good = (found?.score ?? 0) >= GOOD, best = p.best;
   if (found && scene && (!best || found.score >= best.score)) p.best = { score: found.score, scene };
   p.notes.push(...(found?.change ?? []));
-  let sharp = !i.draft, kept = "";
+  let full = !i.draft, kept = "";
   if (last && best && found && best.score > found.score) {
     await writeFile(c.userId, c.projectId, i.scene, best.scene, c.signal);
-    sharp = Boolean((await paint(false)).jpeg);
+    full = Boolean((await paint(false)).jpeg);
     kept = ` An earlier try was better, at ${best.score} of 10, so that one is back in ${i.scene} and in ${i.save_as}.`;
-  } else if ((good || last) && i.draft) sharp = Boolean((await paint(false)).jpeg);
+  } else if ((good || last) && i.draft) full = Boolean((await paint(false)).jpeg);
   if (good) p.allowed = p.tries;
   const settled = good || last;
   const score = found ? `${found.score} of 10. A stranger sees: ${found.sees}` : "It could not be looked at this time.";
-  return { drawn: i.save_as, settled, ...(settled && !sharp ? { note: "Only a small draft was saved." } : {}),
+  return { drawn: i.save_as, settled, ...(settled && !full ? { note: "Only a small draft was saved." } : {}),
     seen: settled ? `${score}${kept} This picture is settled. Go on with the next step.` : `${score}\nChange now:\n${(found?.change ?? []).map((x) => `- ${x}`).join("\n")}\n${p.allowed - p.tries} ${p.allowed - p.tries === 1 ? "try" : "tries"} left. Change all of these at once.` };
 }
