@@ -74,7 +74,7 @@ export function Conversation({ id, initial, projectId, opens = false, result }: 
         </div>
       ) : <form onSubmit={(e) => { e.preventDefault(); void send(); }} className={`card space-y-2 border-edge p-3 focus-within:border-mat-text ${opens ? "" : "sticky bottom-[max(16px,env(safe-area-inset-bottom))]"}`}>
         <label htmlFor="instruction" className="sr-only">{opens ? "What do you want to build?" : "Tell CAD what to do"}</label>
-        <textarea id="instruction" rows={turns.length ? 2 : 3} maxLength={8000} value={text} onChange={(e) => setText(e.target.value)}
+        <textarea id="instruction" rows={turns.length ? 1 : 3} maxLength={8000} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); void send(); } }}
           placeholder={opens ? "Describe your app in a sentence" : turns.length ? "Ask for a change" : "Tell CAD what to do"} className="w-full resize-none bg-transparent px-2 py-1 text-base outline-none" />
         <div className="flex items-center justify-between gap-3">

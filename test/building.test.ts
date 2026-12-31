@@ -182,6 +182,9 @@ describe("building", () => {
     expect((await listPictures(ada.id, project.id)).map((p) => p.screen)).toEqual(["phone"]);
     expect((await getPicture(ada.id, project.id, "phone"))!.jpeg).toBe("/9j/AAAA");
     expect(await getPicture(ben.id, project.id, "phone")).toBeUndefined();
+    seen("/9j/BBBB");
+    await look(ada.id, project.id, "/admin", []);
+    expect((await getPicture(ada.id, project.id, "phone"))!.jpeg).toBe("/9j/AAAA"); // The front page stays.
     seen(Buffer.from("<script>alert(1)</script>").toString("base64"));
     await expect(look(ada.id, project.id, "/", [])).rejects.toThrow("no result");
     await expect(look(ben.id, project.id, "/", [])).rejects.toThrow();

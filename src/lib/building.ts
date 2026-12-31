@@ -24,12 +24,13 @@ export const listPictures = (userId: string, projectId: string) =>
 export const getPicture = (userId: string, projectId: string, screen: string) =>
   one<{ jpeg: string }>("SELECT jpeg FROM project_pictures WHERE user_id = $1 AND project_id = $2 AND screen = $3", [userId, projectId, screen]);
 
-/** Looks at the running app in a real browser and keeps the pictures. */
+/** Looks at the running app in a real browser. It keeps pictures of the front page as a visitor first sees it, and others only until there is one. */
 export async function look(userId: string, projectId: string, path: string, steps: Step[], signal?: AbortSignal) {
   const { shots, ...seen } = await inspect(userId, projectId, path, steps, signal);
+  const front = path === "/" && !steps.length;
   for (const [screen, jpeg] of Object.entries(shots)) {
     await query(`INSERT INTO project_pictures (user_id, project_id, screen, jpeg) VALUES ($1, $2, $3, $4)
-      ON CONFLICT (project_id, screen) DO UPDATE SET jpeg = EXCLUDED.jpeg, taken_at = now()`, [userId, projectId, screen, jpeg]);
+      ON CONFLICT (project_id, screen) ${front ? "DO UPDATE SET jpeg = EXCLUDED.jpeg, taken_at = now()" : "DO NOTHING"}`, [userId, projectId, screen, jpeg]);
   }
   return seen;
 }
