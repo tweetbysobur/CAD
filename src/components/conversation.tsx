@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
-import { apply, type Turn } from "@/lib/turn";
+import { apply, type Part, type Turn } from "@/lib/turn";
 import { Mascot } from "./mascot";
 
 const EVENTS = ["rules", "text", "retry", "tool_start", "tool_end", "end"];
@@ -64,8 +64,8 @@ export function Conversation({ id, initial, projectId, opens = false, result }: 
 
   return (
     <div className="space-y-10">
-      {turns.map((t) => <TurnView key={t.id} turn={t} />)}
       {!following && result}
+      {turns.map((t) => <TurnView key={t.id} turn={t} />)}
       {following ? (
         <div className="card sticky bottom-[max(16px,env(safe-area-inset-bottom))] flex items-end gap-4 px-4 pt-3" role="status">
           <Mascot height={60} walking />
@@ -87,7 +87,24 @@ export function Conversation({ id, initial, projectId, opens = false, result }: 
   );
 }
 
+function PartView({ part: p }: { part: Part }) {
+  if (p.type === "text") return <div className="prose max-w-prose wrap-anywhere"><Markdown>{p.text}</Markdown></div>;
+  return (
+    <div className="flex items-start gap-3 text-sm">
+      <span className={`mt-1.5 size-2 shrink-0 rounded-full ${p.state === "failed" ? "bg-bad" : p.state === "ok" ? "bg-mat-text" : "bg-edge"}`} />
+      <span className="min-w-0 flex-1 wrap-anywhere">{p.label}{p.state === "running" && <span className="text-soft">, in progress</span>}{p.state === "failed" && <span className="text-bad">. Failed: {p.problem}</span>}
+        {p.detail && <details className="mt-1"><summary className="w-fit text-mat-text">Output</summary><pre className="mt-2 max-h-80 overflow-auto rounded-[10px] border border-line bg-paper p-3 font-mono text-xs whitespace-pre-wrap">{p.detail}</pre></details>}
+      </span>
+    </div>
+  );
+}
+
 function TurnView({ turn }: { turn: Turn }) {
+  // Once CAD is done, its answer is what matters. The way there is one tap away.
+  const lastAct = turn.parts.findLastIndex((p) => p.type === "tool");
+  const settled = turn.status !== "running" && lastAct > 3;
+  const log = settled ? turn.parts.slice(0, lastAct + 1) : [], shown = settled ? turn.parts.slice(lastAct + 1) : turn.parts;
+  const acts = log.filter((p) => p.type === "tool").length;
   return (
     <article className="space-y-4">
       <h2 className="border-l-0 text-lg whitespace-pre-wrap wrap-anywhere">{turn.instruction}</h2>
@@ -98,16 +115,13 @@ function TurnView({ turn }: { turn: Turn }) {
           <Link href="/profile" className="mt-2 inline-block text-mat-text underline">Correct a rule</Link>
         </details>
       )}
-      {turn.parts.map((p, i) => p.type === "text"
-        ? <div key={i} className="prose max-w-prose wrap-anywhere"><Markdown>{p.text}</Markdown></div>
-        : (
-          <div key={i} className="flex items-start gap-3 text-sm">
-            <span className={`mt-1.5 size-2 shrink-0 rounded-full ${p.state === "failed" ? "bg-bad" : p.state === "ok" ? "bg-mat-text" : "bg-edge"}`} />
-            <span className="min-w-0 flex-1 wrap-anywhere">{p.label}{p.state === "running" && <span className="text-soft">, in progress</span>}{p.state === "failed" && <span className="text-bad">. Failed: {p.problem}</span>}
-              {p.detail && <details className="mt-1"><summary className="w-fit text-mat-text">Output</summary><pre className="mt-2 max-h-80 overflow-auto rounded-[10px] border border-line bg-paper p-3 font-mono text-xs whitespace-pre-wrap">{p.detail}</pre></details>}
-            </span>
-          </div>
-        ))}
+      {log.length > 0 && (
+        <details className="text-sm">
+          <summary className="w-fit text-mat-text">See the {acts} things CAD did</summary>
+          <div className="mt-4 space-y-4 border-l border-line pl-4">{log.map((p, i) => <PartView key={i} part={p} />)}</div>
+        </details>
+      )}
+      {shown.map((p, i) => <PartView key={i} part={p} />)}
       {turn.status === "failed" && <p className="text-bad">This run failed. {turn.error}</p>}
       {turn.status === "stopped" && <p className="text-soft">You stopped this run.</p>}
     </article>
