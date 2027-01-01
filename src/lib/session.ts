@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -29,4 +30,10 @@ export async function stopSession(): Promise<void> {
   const token = jar.get(COOKIE)?.value;
   if (token) await endSession(token);
   jar.delete(COOKIE);
+}
+
+/** Proves that a trip to GitHub and back was started from this session. Undefined when nobody is signed in. */
+export async function sessionMark(): Promise<string | undefined> {
+  const token = (await cookies()).get(COOKIE)?.value;
+  return token && createHash("sha256").update(`github app ${token}`).digest("base64url");
 }

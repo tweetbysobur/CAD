@@ -22,7 +22,7 @@ function Panel({ name }: { name: string }) {
         })}
       </nav>
       <form action={signOutAction} className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3 pl-3">
-        <span className="min-w-0 truncate font-medium">{name}</span>
+        <Link href="/account" aria-current={path === "/account" ? "page" : undefined} className="flex min-h-11 min-w-0 flex-1 items-center font-medium transition-colors duration-150 hover:text-mat-text"><span className="truncate">{name}</span></Link>
         <button className="btn btn-text min-h-11 px-3">Sign out</button>
       </form>
     </div>

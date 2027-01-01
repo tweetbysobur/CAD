@@ -4,14 +4,15 @@ import { Refresh } from "@/components/refresh";
 import { Street } from "@/components/street";
 import { GitHubError, githubReady, type Repo } from "@/lib/learn/github";
 import { isOwner, lastLearning, MAX_REPOS, reposFor } from "@/lib/learn/learn";
+import { githubLogin } from "@/lib/auth";
 import { requireUser } from "@/lib/session";
 
 export const metadata = { title: "Learn from GitHub" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ username?: string }> }) {
   const user = await requireUser();
-  const username = (await searchParams).username?.trim() || undefined;
-  const [learning, owner] = await Promise.all([lastLearning(user.id), isOwner(user.id)]);
+  const [learning, owner, login] = await Promise.all([lastLearning(user.id), isOwner(user.id), githubLogin(user.id)]);
+  const username = (await searchParams).username?.trim() || (owner ? undefined : login);
 
   if (learning?.status === "running") {
     return (

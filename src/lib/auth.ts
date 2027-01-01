@@ -11,6 +11,7 @@ export const SESSION_DAYS = 30;
 const MAX_FAILURES = 8;
 
 export type User = { id: string; email: string; name: string };
+export type GitHubPerson = { id: number; login: string; name: string };
 export class AuthError extends Error {}
 
 const email = z.string().trim().toLowerCase().max(200).pipe(z.email("Enter a valid email address."));
@@ -54,6 +55,36 @@ export async function register(input: z.infer<typeof registration>): Promise<Use
   return user;
 }
 
+/**
+ * GitHub says who this is. Opens the account that belongs to it, connects it to the account that is signed in, or makes a new one.
+ * An account with the same email is never opened this way, because CAD does not check emails.
+ */
+export async function enterWithGitHub(person: GitHubPerson, current?: User): Promise<User> {
+  const known = await one<User>("UPDATE users SET github_login = $2 WHERE github_id = $1 RETURNING id, email, name", [person.id, person.login]);
+  if (known && current && known.id !== current.id) throw new AuthError("That GitHub account already belongs to another CAD account.");
+  if (known) {
+    await audit(known.id, "signed_in", "github");
+    return known;
+  }
+  if (current) {
+    if (!(await one("UPDATE users SET github_id = $2, github_login = $3 WHERE id = $1 AND github_id IS NULL RETURNING id", [current.id, person.id, person.login])))
+      throw new AuthError("Your account is connected to a different GitHub account.");
+    await audit(current.id, "github_connected", person.login);
+    return current;
+  }
+  if (signupNeedsCode()) throw new AuthError("This CAD is open by invitation. Create your account with your code, then connect GitHub.");
+  await allowAccount().catch((error) => { throw error instanceof LimitError ? new AuthError(error.message) : error; });
+  const made = await one<User>(
+    "INSERT INTO users (email, name, github_id, github_login) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING id, email, name",
+    [`${person.id}+${person.login}@users.noreply.github.com`.toLowerCase(), person.name, person.id, person.login],
+  );
+  if (!made) throw new AuthError("That did not work. Try again.");
+  await audit(made.id, "registered", "github");
+  return made;
+}
+
+export const githubLogin = async (userId: string) => (await one<{ github_login: string | null }>("SELECT github_login FROM users WHERE id = $1", [userId]))?.github_login ?? undefined;
+
 // Compared against when the email is unknown, so the reply takes as long either way.
 const decoy = hashPassword(randomBytes(12).toString("hex"));
 
@@ -63,7 +94,7 @@ export async function signIn(input: z.infer<typeof credentials>): Promise<User> 
     [input.email],
   );
   if ((failures?.n ?? 0) >= MAX_FAILURES) throw new AuthError("Too many attempts. Wait 15 minutes, then try again.");
-  const row = await one<User & { password_hash: string }>("SELECT id, email, name, password_hash FROM users WHERE email = $1", [input.email]);
+  const row = await one<User & { password_hash: string | null }>("SELECT id, email, name, password_hash FROM users WHERE email = $1", [input.email]);
   if (!(await matches(input.password, row?.password_hash ?? (await decoy))) || !row) {
     await audit(row?.id ?? null, "sign_in_failed", input.email);
     throw new AuthError("Email or password is wrong.");

@@ -2,7 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { AuthError, credentials, register, registration, signIn } from "@/lib/auth";
+import { AuthError, credentials, register, registration, signIn, signupNeedsCode } from "@/lib/auth";
+import { githubSignIn } from "@/lib/github-sign-in";
 import { RunError, startRun } from "@/lib/agent/run";
 import { appStarted, getProject, lastConversation } from "@/lib/projects";
 import { GitHubError } from "@/lib/learn/github";
@@ -27,7 +28,11 @@ async function enter(form: FormData, make: (values: Record<string, string>) => P
   }
   redirect("/overview");
 }
-export const registerAction = async (_: FormState, form: FormData) => enter(form, async (v) => register(registration.parse(v)));
+export const registerAction = async (_: FormState, form: FormData) => enter(form, async (v) => {
+  // An email proves nothing, so it is only for a CAD without GitHub sign-in, or one that asks for a code.
+  if ((await githubSignIn()) && !signupNeedsCode()) throw new AuthError("Use GitHub to create your account.");
+  return register(registration.parse(v));
+});
 export const signInAction = async (_: FormState, form: FormData) => enter(form, async (v) => signIn(credentials.parse(v)));
 
 export async function signOutAction() {

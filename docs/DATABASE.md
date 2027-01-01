@@ -4,7 +4,7 @@ Postgres 17 dialect, run in the app's own process by PGlite. The files sit on th
 
 | Table | Holds |
 | --- | --- |
-| `users`, `sessions` | Accounts. Passwords are scrypt hashes. Only the hash of a session token is stored |
+| `users`, `sessions` | Accounts. Passwords are scrypt hashes, and empty for people who joined with GitHub. `github_id` is GitHub's number for the person. Only the hash of a session token is stored |
 | `rules` | What CAD knows: category, kind, statement, confidence, evidence |
 | `learnings`, `dismissed_signals` | Readings of repositories, and learned rules the person removed |
 | `projects`, `tasks` | Projects and their plans |
