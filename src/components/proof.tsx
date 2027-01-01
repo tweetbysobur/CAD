@@ -18,7 +18,7 @@ export function Proof() {
         {RULES.map((r, i) => (
           <li key={r.rule} className="border-b border-line first:border-t">
             <button type="button" aria-pressed={i === at} onClick={() => setAt(i)} className={`flex min-h-20 w-full items-center gap-4 py-4 text-left text-[clamp(19px,1.9vw,24px)] leading-tight font-semibold tracking-[-0.03em] transition-colors duration-200 ${i === at ? "text-ink" : "text-soft hover:text-mat-text"}`}>
-              <span className={`size-2.5 shrink-0 rounded-full transition-[background-color,transform] duration-200 ${i === at ? "bg-mat" : "scale-75 bg-line"}`} />{r.rule}
+              <span className={`size-2.5 shrink-0 rounded-full transition-[background-color,transform] duration-200 ${i === at ? "bg-mat" : "scale-75 bg-line"}`} /><span className="text-balance">{r.rule}</span>
             </button>
           </li>
         ))}

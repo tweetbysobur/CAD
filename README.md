@@ -34,7 +34,13 @@ The houses are your apps. The helper is a computer program that can write code. 
 | **4** | Close the page if you want | Keeps working. It tests the app, opens it in a real browser, and fixes what is wrong |
 | **5** | Open your app | Gives you a report that says what works and what does not |
 
-<img src=".github/images/rules.jpg" width="100%" alt="The rules page. Each rule is one short sentence, with a link to the place it was learned from, and buttons to keep, correct or remove it.">
+Here is a real one. We typed "Build a booking app for a barber shop". CAD drew the street, wrote the app and booked a test visit by itself. Then we asked for a few small fixes in the same place.
+
+<img src=".github/images/made.jpg" width="100%" alt="The barber shop app CAD built. A drawn street with a red barber shop, a barber chair and a white booking panel with five services and prices.">
+
+And this is how CAD shows where a rule came from. On the left is the rule. On the right is the line in our own project that taught it.
+
+<img src=".github/images/rules.jpg" width="100%" alt="Four rules on the left. On the right, the file and the line in an earlier project where CAD learned the chosen rule.">
 
 ## Who it is for
 

@@ -94,7 +94,7 @@ export default async function Home() {
             </div>,
             <div key="open" className="mt-3 space-y-5">
               <p className="text-soft">It runs on its own address. CAD has already used it in a browser.</p>
-              <img src="/work/made.webp" alt="A booking app for a barber shop, built by CAD" width={1000} height={625} className="h-auto w-full rounded-[12px] ring-1 ring-line" />
+              <img src="/work/made.webp" alt="A booking app for a barber shop, built by CAD" width={1440} height={900} className="h-auto w-full rounded-[12px] ring-1 ring-line" />
             </div>,
           ]} />
         </section>
