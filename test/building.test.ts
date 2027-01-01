@@ -102,6 +102,18 @@ describe("building", () => {
     expect(await getFile(ben.id, id, "src/task-list.tsx")).toBeUndefined();
     expect(await listCommands(ben.id, id)).toEqual([]);
   });
+  it("reminds CAD of a step it started and never closed", async () => {
+    const project = await createProject(ada.id, "Steps", "Three steps");
+    const { model, seen } = script(
+      { toolCalls: [call("add_steps", { steps: ["Notes", "Setup"] }), call("set_step", { number: 1, status: "doing" }), call("set_step", { number: 2, status: "doing" })] },
+      { toolCalls: [call("set_step", { number: 1, status: "done" }), call("set_step", { number: 2, status: "done" })] },
+      { text: "Both are done." },
+    );
+    await (await startRun(ada.id, "go", { projectId: project.id }, model)).finished;
+    expect(seen[1]!.messages.at(-1)!.content).toContain("Step 1 is still marked as started");
+    expect(seen[2]!.messages.at(-1)!.content).not.toContain("still marked");
+    expect((await listTasks(ada.id, project.id)).map((t) => t.status)).toEqual(["done", "done"]);
+  });
   it("offers the app's address only after the app answered", async () => {
     const project = await createProject(ada.id, "App", "An app");
     const start = { toolCalls: [call("start_app", { command: "npx next start -p 8080" })] };

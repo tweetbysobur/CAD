@@ -105,7 +105,7 @@ export function Conversation({ id, initial, projectId, opens = false, result, pl
             <div className={`absolute inset-0 -z-10 ${plan.length ? "" : "sm:hidden"}`}><Street crop="1135 472 840 840" built={live.total ? live.done / live.total : 0} walking /></div>
             {!plan.length && <div className="absolute inset-0 -z-10 max-sm:hidden"><Street crop="388 547 1773 747" built={0} walking align="xMidYMid" /></div>}
             <div role="status" className="on sheet max-w-full space-y-0.5 px-4 py-3 sm:max-w-md sm:px-5">
-              <p className="text-lg font-semibold tracking-[-0.02em]">{live.total ? `${live.done} of ${live.total} steps done` : "Getting started"}</p>
+              <p className="text-lg font-semibold tracking-[-0.02em]">{!live.total ? "Getting started" : live.done === live.total ? "Working on your change" : `${live.done} of ${live.total} steps done`}</p>
               <p key={live.now} className="settle truncate text-soft">{live.now}</p>
             </div>
             <div className="on flex flex-wrap items-center gap-x-3 gap-y-2"><button type="button" className="btn btn-white" onClick={() => void fetch(`/api/runs/${following}/stop`, { method: "POST" })}>Stop</button><span className="sheet rounded-[10px] px-3 py-2 text-sm">You can close this page. CAD keeps going.</span></div>

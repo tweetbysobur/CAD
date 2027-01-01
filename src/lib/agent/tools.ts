@@ -140,7 +140,8 @@ export const TOOLS: Record<string, Tool> = {
     label: (i) => `Step ${i.number}: ${{ todo: "to do", doing: "started", done: "done", failed: "failed" }[i.status]}`,
     run: async (i, c) => {
       if (!(await setTask(c.userId, c.projectId!, i.number, i.status, i.note))) throw new ToolError("There is no step with this number.");
-      return { ok: true };
+      const open = (await listTasks(c.userId, c.projectId!)).filter((t) => t.status === "doing" && t.position !== i.number).map((t) => t.position);
+      return open.length ? { ok: true, still_open: `Step ${open.join(", ")} is still marked as started. If its result was checked, mark it done now.` } : { ok: true };
     },
   }),
   write_file: tool({
