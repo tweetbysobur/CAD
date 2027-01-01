@@ -31,7 +31,7 @@ export class ToolError extends Error {}
 const told = (error: unknown): never => { throw error instanceof LimitError ? new ToolError(error.message) : error; };
 const ROUNDS = 4, SKILL_ROOM = 90_000;
 /** Faults a browser can measure. No opinion about the design outweighs them. */
-const BROKEN = /Cut off at the right|focus box|Not on one line|wider than the screen|did not open|no working styles|do not load|Error in the page|^[45]\d\d for /;
+const BROKEN = /Cut off at the right|focus box|Words that are lost|Not on one line|wider than the screen|did not open|no working styles|do not load|Error in the page|^[45]\d\d for /;
 const asker = (c: Context): Asker => ({ userId: c.userId, runId: c.runId, signal: c.signal, model: c.model });
 const changed = (c: Context) => { (c.check ??= { due: true, times: 0 }).due = c.check.times < ROUNDS; };
 

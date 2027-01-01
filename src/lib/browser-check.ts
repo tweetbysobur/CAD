@@ -21,7 +21,7 @@ function measure(phone) {
   };
   const say = (list, text) => { if (list.length) out.push(text + ": " + [...new Set(list)].slice(0, 5).join(", ") + (list.length > 5 ? " and " + (list.length - 5) + " more" : "")); };
   const all = [...document.body.querySelectorAll("*")].filter((e) => !["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"].includes(e.tagName));
-  const shown = all.filter((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && s.clipPath !== "inset(50%)"; });
+  const shown = all.filter((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && e.checkVisibility() && s.clipPath !== "inset(50%)"; });
   const wide = document.documentElement.scrollWidth - innerWidth;
   if (wide > 0) say(shown.filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && ![...e.children].some((c) => c.getBoundingClientRect().right > innerWidth + 1)).map(name), "The page is " + wide + "px wider than the screen. Sticking out");
 
@@ -45,10 +45,13 @@ function measure(phone) {
   const behind = (e) => { const layers = []; for (let n = e; n; n = n.parentElement) { const s = getComputedStyle(n); if (s.backgroundImage !== "none") return null; const c = rgba(s.backgroundColor); if (c[3] > 0) layers.push(c); if (c[3] === 1) break; } return layers.reverse().reduce((b, c) => over(c, b), [255, 255, 255, 1]); };
   const words = shown.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
   const weak = [], small = [], hidden = [];
+  // Back at the top, whatever follows the scroll position is waiting for its turn.
+  const byScroll = (e) => { for (let n = e; n; n = n.parentElement) if (!["auto", "", undefined].includes(getComputedStyle(n).animationTimeline)) return true; return false; };
   for (const e of words) {
     const s = getComputedStyle(e), size = parseFloat(s.fontSize);
     let see = 1; for (let n = e; n; n = n.parentElement) see *= Number(getComputedStyle(n).opacity);
-    if (see < 0.1) { hidden.push(name(e)); continue; }
+    if (see < 0.1) { if (!byScroll(e)) hidden.push(name(e)); continue; }
+    if (byScroll(e)) continue;
     if (size < 12) small.push(name(e) + " " + size + "px");
     if (e.disabled || e.closest("[disabled],[aria-disabled=true]")) continue;
     const back = behind(e); if (!back) continue;
@@ -101,6 +104,34 @@ function measure(phone) {
   return { out, styled, note: "page height " + document.documentElement.scrollHeight + "px, font " + first + ", " + controls.length + " controls, title " + JSON.stringify(document.title) };
 }
 
+// Words on a picture have no background colour to read. So the words are made see-through, and what stands behind them is photographed.
+function hideWords() {
+  const style = document.createElement("style"); style.id = "behind-words";
+  style.textContent = "*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;transition:none!important;pointer-events:auto!important}";
+  const lines = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n && lines.length < 300; n = walker.nextNode()) {
+    const e = n.parentElement, text = n.textContent.trim(); if (!text || ["SCRIPT", "STYLE", "NOSCRIPT"].includes(e.tagName) || e.closest("[disabled],[aria-disabled=true]")) continue;
+    let see = 1; for (let p = e; p; p = p.parentElement) see *= Number(getComputedStyle(p).opacity);
+    if (see < 0.9 || getComputedStyle(e).visibility === "hidden") continue;
+    const r = document.createRange(); r.selectNodeContents(n);
+    for (const b of r.getClientRects()) if (b.width > 4 && b.height > 4 && b.top >= 0 && b.left >= 0 && b.bottom <= innerHeight && b.right <= innerWidth) lines.push({ e, text: text.replace(/\s+/g, " ").slice(0, 40), colour: getComputedStyle(e).color, x: b.left, y: b.top, w: b.width, h: b.height });
+  }
+  document.head.append(style);
+  // A line under a panel or a fixed bar is not being read, so it is left out.
+  return lines.filter((l) => { const top = document.elementFromPoint(l.x + l.w / 2, l.y + l.h / 2); return top && (top === l.e || l.e.contains(top) || top.contains(l.e)); }).map(({ e, ...l }) => l);
+}
+async function behindWords({ lines, picture }) {
+  const img = new Image(); img.src = "data:image/png;base64," + picture; await img.decode();
+  const pen = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height }).getContext("2d", { willReadFrequently: true });
+  const light = (d, i) => [0.2126, 0.7152, 0.0722].reduce((sum, share, k) => { const x = d[i + k] / 255; return sum + share * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); }, 0);
+  return lines.map((l) => {
+    pen.fillStyle = l.colour; pen.fillRect(0, 0, 1, 1); const ink = light(pen.getImageData(0, 0, 1, 1).data, 0);
+    pen.drawImage(img, 0, 0); const d = pen.getImageData(Math.round(l.x), Math.round(l.y), Math.max(1, Math.round(l.w)), Math.max(1, Math.round(l.h))).data;
+    let lost = 0; for (let i = 0; i < d.length; i += 4) { const b = light(d, i); if ((Math.max(ink, b) + 0.05) / (Math.min(ink, b) + 0.05) < 3) lost++; }
+    return { text: l.text, y: Math.round(l.y), share: Math.round((lost * 400) / d.length) };
+  }).filter((l) => l.share >= 12);
+}
+
 let styled = true;
 for (const [screen, width, height] of [["phone", 393, 852], ["wide", 1280, 800]]) {
   const page = await browser.newPage({ viewport: { width, height } });
@@ -130,11 +161,16 @@ for (const [screen, width, height] of [["phone", 393, 852], ["wide", 1280, 800]]
       }
     }
     // Scrolling down starts whatever appears on scroll, so it can be measured.
-    await page.evaluate(async () => { for (let y = 0; y < Math.min(document.documentElement.scrollHeight, 20000); y += innerHeight / 2) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } await new Promise((r) => setTimeout(r, 500)); scrollTo(0, 0); });
+    await page.evaluate(async () => { for (let y = 0; y < Math.min(document.documentElement.scrollHeight, 20000); y += innerHeight / 2) { scrollTo({ top: y, behavior: "instant" }); await new Promise((r) => setTimeout(r, 60)); } await new Promise((r) => setTimeout(r, 500)); scrollTo({ top: 0, behavior: "instant" }); await new Promise((r) => setTimeout(r, 300)); });
     const m = await page.evaluate(measure, screen === "phone");
     styled &&= m.styled; notes.push(screen + ": " + m.note);
     for (const p of m.out) if (!problems.includes("Phone: " + p)) add((screen === "phone" ? "Phone: " : "Wide: ") + p);
     await page.waitForTimeout(150);
+    const lines = await page.evaluate(hideWords), picture = (await page.screenshot({ type: "png" })).toString("base64");
+    await page.evaluate(() => document.getElementById("behind-words")?.remove());
+    const sheet = await browser.newPage(), covered = await sheet.evaluate(behindWords, { lines, picture }); await sheet.close();
+    if (covered.length) add((screen === "phone" ? "Phone: " : "Wide: ") + "Words that are lost against what is behind them: " + covered.slice(0, 5).map((l) => '"' + l.text + '" at ' + l.y + "px from the top, " + l.share + "% of its place has too little contrast").join(", ") + ". Measured from the real screen. Move the words to a calm part, or move the picture");
+    await page.waitForTimeout(50);
     shots[screen] = (await page.screenshot({ type: "jpeg", quality: 72 })).toString("base64");
   } catch (e) { add("The page did not open: " + String(e.message).split("\n")[0].slice(0, 200)); styled = false; }
   await page.close();

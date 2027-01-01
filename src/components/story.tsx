@@ -57,7 +57,7 @@ export function Story({ panels }: { panels: React.ReactNode[] }) {
               ))}
             </ol>
             <div className="mt-5 flex gap-1.5">
-              {STEPS.map((title, i) => <button key={title} type="button" aria-label={title} aria-current={i === at ? "step" : undefined} onClick={() => go(i)} className="group -my-2 flex-1 py-3"><span className={`block h-1 rounded-full transition-colors duration-200 ${i <= at ? "bg-mat" : "bg-line group-hover:bg-edge"}`} /></button>)}
+              {STEPS.map((title, i) => <button key={title} type="button" aria-label={title} aria-current={i === at ? "step" : undefined} onClick={() => go(i)} className="group -my-4 flex-1 py-5"><span className={`block h-1 rounded-full transition-colors duration-200 ${i <= at ? "bg-mat" : "bg-line group-hover:bg-edge"}`} /></button>)}
             </div>
           </div>
         </div>
