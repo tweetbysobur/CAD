@@ -80,20 +80,20 @@ export default async function Home() {
           <h2 id="how-title" className="sr-only">How it works</h2>
           <Story panels={[
             <div key="work" className="mt-3 space-y-5">
-              <p className="text-soft">Choose the projects you are proud of on GitHub.</p>
+              <p className="text-balance text-soft">Choose the projects you are proud of on GitHub.</p>
               <div className="grid grid-cols-2 gap-3">{[["rua", "RUA", 625], ["tansa", "TANSA", 519]].map(([file, name, h]) => <figure key={file} className="space-y-2"><img src={`/work/${file}.webp`} alt={`The front page of ${name}`} width={1000} height={h} className="aspect-square h-auto w-full rounded-[12px] object-cover ring-1 ring-line" /><figcaption className="font-medium">{name}</figcaption></figure>)}</div>
             </div>,
             <div key="rules" className="mt-3 space-y-5">
-              <p className="text-soft">Your habits become short rules. You can change any of them.</p>
+              <p className="text-balance text-soft">Your habits become short rules. You can change any of them.</p>
               <ul className="rows font-medium">{["Install packages with npm", "Keep fonts in the project", "Write commits as plain sentences", "Honour reduced motion"].map((r) => <li key={r} className="py-2.5">{r}</li>)}</ul>
             </div>,
             <div key="say" className="mt-3 space-y-5">
-              <p className="text-soft">One sentence is enough. CAD opens your closest projects, then plans, writes and tests.</p>
+              <p className="text-balance text-soft">One sentence is enough. CAD opens your closest projects, then plans, writes and tests.</p>
               <p className="w-fit rounded-[16px] rounded-bl-[4px] bg-mat px-4 py-2.5 text-[17px] font-medium text-white">Build a booking app for a barber shop</p>
               <ul className="space-y-2.5 font-medium">{["Look at your past projects", "Write the booking rules, with tests", "Build the page and the owner's page", "Use it in a browser and fix what is wrong"].map((t) => <li key={t} className="flex items-center gap-3"><Icon name="tick" size={18} className="text-mat-text" />{t}</li>)}</ul>
             </div>,
             <div key="open" className="mt-3 space-y-5">
-              <p className="text-soft">It runs on its own address. CAD has already used it in a browser.</p>
+              <p className="text-balance text-soft">It runs on its own address. CAD has already used it in a browser.</p>
               <img src="/work/made.webp" alt="A booking app for a barber shop, built by CAD" width={1440} height={900} className="h-auto w-full rounded-[12px] ring-1 ring-line" />
             </div>,
           ]} />
