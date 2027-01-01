@@ -1,10 +1,6 @@
 import Link from "next/link";
-import { Mascot } from "@/components/mascot";
+import { EmptyPlot } from "@/components/empty-plot";
 
 export default function NotFound() {
-  return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-5 p-6 text-center">
-      <Mascot height={140} /><h1>This page does not exist</h1><Link href="/" className="btn">Go to the start page</Link>
-    </main>
-  );
+  return <main className="p-2.5"><EmptyPlot title="Nothing stands here" text="This page does not exist, or it is not yours to open."><Link href="/" className="btn">Go to the start page</Link></EmptyPlot></main>;
 }

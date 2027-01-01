@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useState } from "react";
-import { addRuleAction, buildProjectAction, correctRuleAction, keepRuleAction, learnAction, registerAction, removeRuleAction, signInAction, runAppAction, type FormState, shareAction } from "@/app/actions";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { addRuleAction, buildProjectAction, correctRuleAction, keepRuleAction, learnAction, registerAction, signInAction, runAppAction, type FormState, shareAction } from "@/app/actions";
 
 function Problem({ state }: { state: FormState }) {
   return <p role="alert" className="text-bad empty:hidden">{state.problem}</p>;
@@ -77,6 +78,24 @@ export function RuleRow({ rule }: { rule: { id: string; statement: string; stand
     return next;
   }, {});
   const first = rule.evidence[0];
+  const [going, setGoing] = useState(false);
+  const waiting = useRef(false), router = useRouter();
+  const [stuck, setStuck] = useState(false);
+  // The rule stays on the server while it can still be brought back. Leaving the page removes it at once.
+  useEffect(() => {
+    if (!going) return;
+    waiting.current = true;
+    const remove = async () => {
+      if (!waiting.current) return;
+      waiting.current = false;
+      const answer = await fetch(`/api/rules/${rule.id}/remove`, { method: "POST", keepalive: true }).catch(() => undefined);
+      if (answer?.ok) router.refresh(); else { setGoing(false); setStuck(true); }
+    };
+    const timer = setTimeout(remove, 6000);
+    addEventListener("pagehide", remove);
+    return () => { clearTimeout(timer); removeEventListener("pagehide", remove); void remove(); };
+  }, [going, rule.id]);
+  const undo = () => { waiting.current = false; setGoing(false); };
   if (editing) {
     return (
       <li className="settle py-5">
@@ -93,11 +112,12 @@ export function RuleRow({ rule }: { rule: { id: string; statement: string; stand
     );
   }
   return (
-    <li className="grid items-start gap-x-6 gap-y-1 py-5 md:grid-cols-[1fr_auto]">
+    <li>
+      <div className={`fold ${going ? "shut" : ""}`} inert={going}><div><div className="grid items-start gap-x-6 gap-y-1 py-5 md:grid-cols-[1fr_auto]">
       <div className="min-w-0">
         <p className="mb-1 text-[17px] leading-snug font-medium tracking-[-0.01em] text-pretty wrap-anywhere">{rule.statement}</p>
         <div className="flex flex-wrap items-baseline gap-x-2 text-[15px] text-soft">
-          {rule.standing && <span>{rule.standing}{first ? "." : ""}</span>}{first && <Proof {...first} />}
+          {rule.standing && <span key={rule.standing} className="settle">{rule.standing}{first ? "." : ""}</span>}{first && <Proof {...first} />}
         </div>
         {rule.evidence.length > 1 && (
           <details className="answer mt-1 text-[15px]">
@@ -109,8 +129,11 @@ export function RuleRow({ rule }: { rule: { id: string; statement: string; stand
       <div className="-ml-2.5 flex md:ml-0">
         {rule.learned && <form action={keepRuleAction}><input type="hidden" name="id" value={rule.id} /><button className="btn btn-text">Keep</button></form>}
         <button className="btn btn-text" onClick={() => setEditing(true)}>Correct</button>
-        <form action={removeRuleAction}><input type="hidden" name="id" value={rule.id} /><button className="btn btn-text">Remove</button></form>
+        <button className="btn btn-text" onClick={() => { setStuck(false); setGoing(true); }}>Remove</button>
       </div>
+      {stuck && <p role="alert" className="text-bad">CAD could not remove this rule. Try again.</p>}
+      </div></div></div>
+      <div className={`fold ${going ? "" : "shut"}`} inert={!going}><div><p role="status" className="flex items-center justify-between gap-4 py-2 text-soft">{going && <><span className="min-w-0 truncate">Removed: {rule.statement}</span><button className="btn btn-text shrink-0" onClick={undo}>Undo</button></>}</p></div></div>
     </li>
   );
 }

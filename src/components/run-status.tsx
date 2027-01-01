@@ -4,5 +4,5 @@ const WORDS: Record<string, [string, string]> = {
 };
 export function RunStatus({ status }: { status: string }) {
   const [word, dot] = WORDS[status] ?? [status, "bg-edge"];
-  return <span className="inline-flex shrink-0 items-center gap-2 text-sm text-soft"><span className={`size-2 rounded-full ${dot}`} />{word}</span>;
+  return <span className="inline-flex shrink-0 items-center gap-2 text-sm text-soft"><span className={`size-2 rounded-full ${dot} ${status === "running" || status === "doing" ? "beat" : ""}`} />{word}</span>;
 }

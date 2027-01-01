@@ -8,7 +8,7 @@ import { RunError, startRun } from "@/lib/agent/run";
 import { appStarted, getProject, lastConversation } from "@/lib/projects";
 import { GitHubError } from "@/lib/learn/github";
 import { startLearning } from "@/lib/learn/learn";
-import { category, correctRule, keepRule, removeRule, statement, stateRule } from "@/lib/rules";
+import { category, correctRule, keepRule, statement, stateRule } from "@/lib/rules";
 import { share, unshare } from "@/lib/sharing";
 import { one } from "@/lib/db";
 import { run, serve, WorkspaceError } from "@/lib/workspace";
@@ -56,12 +56,6 @@ export async function correctRuleAction(_: FormState, form: FormData): Promise<F
   if (!(await correctRule(user.id, input.data.id, input.data.statement))) return { problem: "This rule no longer exists." };
   revalidatePath("/profile");
   return {};
-}
-
-export async function removeRuleAction(form: FormData) {
-  const user = await requireUser();
-  await removeRule(user.id, z.uuid().parse(form.get("id")));
-  revalidatePath("/profile");
 }
 
 export async function keepRuleAction(form: FormData) {

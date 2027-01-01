@@ -6,6 +6,7 @@ import { Icon } from "@/components/icons";
 import { Same } from "@/components/moves";
 import { Street } from "@/components/street";
 import { RunStatus } from "@/components/run-status";
+import { StepMark } from "@/components/step-mark";
 import { Tabs } from "@/components/tabs";
 import { listCommands, listFiles, listPictures } from "@/lib/building";
 import { one, query } from "@/lib/db";
@@ -61,9 +62,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <ol className="rows">
             {tasks.map((t) => (
               <li key={t.id} className="flex items-start gap-4 py-4">
-                <span className="w-6 shrink-0 text-soft tabular-nums">{t.position}</span>
+                <StepMark done={t.status === "done"} now={t.status === "doing"} />
                 <span className="min-w-0 flex-1 text-base font-medium">{t.title}{t.note && <span className="block text-[15px] font-normal text-soft">{t.note}</span>}</span>
-                <RunStatus status={t.status} />
+                {t.status === "done" ? <span className="sr-only">Done</span> : <RunStatus status={t.status} />}
               </li>
             ))}
           </ol>

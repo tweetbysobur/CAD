@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { Idea } from "@/components/idea";
-import { Mark, Mascot } from "@/components/mascot";
+import { Mark } from "@/components/mascot";
 import { Same } from "@/components/moves";
+import { People } from "@/components/people";
 import { Proof } from "@/components/proof";
 import { Story } from "@/components/story";
-import { House, Street } from "@/components/street";
+import { Street } from "@/components/street";
+import { TopBar } from "@/components/top-bar";
 import { signupNeedsCode } from "@/lib/auth";
 import { limits } from "@/lib/limits";
 import { currentUser } from "@/lib/session";
@@ -14,13 +16,6 @@ import { currentUser } from "@/lib/session";
 export const metadata: Metadata = { title: { absolute: "CAD, the agent that builds the way you build" }, description: "CAD learns from the projects you have already made, then writes your next app in the same way, so you never start from scratch." };
 
 const PROMISE = "You already decided how you like to build. It is in every project you finished. CAD reads it there, so you never start from scratch.";
-
-const WHO = [
-  ["Solo builders", "Your next idea starts with your stack and your look already in place.", "20 640 560 640"],
-  ["Hackathon builders", "You get a tested first version while you work on the idea.", "440 640 500 640"],
-  ["Freelancers", "Each client project starts the way you made your best one.", "880 700 480 580"],
-  ["Designers who code", "It studies your real screens, so new work carries your taste.", "1770 640 480 580"],
-] as const;
 
 const CHECKS = [
   ["The code is sound", "It runs the type check, the tests and the build, and reads every failure."],
@@ -52,11 +47,11 @@ export default async function Home() {
   return (
     <div className="bg-paper pt-[env(safe-area-inset-top)]">
       <header className="sticky top-[max(20px,env(safe-area-inset-top))] z-20 mx-auto h-0 w-[min(660px,100%-40px)]">
-        <div className="sheet flex items-center justify-between gap-3 rounded-[18px] p-1.5 pl-3">
+        <TopBar>
           <Link href="/" className="flex min-h-11 items-center gap-2.5 text-lg font-semibold tracking-[-0.02em]"><Mark size={30} /> CAD</Link>
           <nav aria-label="Main" className="flex font-medium max-sm:hidden">{[["#how", "How it works"], ["#proof", "Rules"], ["#questions", "Questions"]].map(([href, text]) => <a key={href} href={href} className="flex min-h-11 items-center rounded-[10px] px-3.5 transition-colors duration-150 hover:bg-mat-pale">{text}</a>)}</nav>
           <Link href={user ? "/overview" : "/sign-in"} className="btn rounded-[12px]">{user ? "Open CAD" : "Sign in"}</Link>
-        </div>
+        </TopBar>
       </header>
 
       <main>
@@ -100,21 +95,22 @@ export default async function Home() {
         </section>
 
         <section id="proof" aria-labelledby="proof-title" className={`${wide} scroll-mt-20 space-y-10 py-24 sm:space-y-14 sm:py-36`}>
-          <div className="rise grid items-end gap-x-10 gap-y-4 lg:grid-cols-[1.4fr_1fr]"><h2 id="proof-title" className={title}>It can show you <span className="text-mat-text">where it learned that.</span></h2><p className="max-w-[44ch] text-lg text-soft">A habit counts when at least two projects show it. A written rule counts when CAD finds the line. These four come from our own projects.</p></div>
+          <div className="rise grid items-end gap-x-10 gap-y-4 lg:grid-cols-[1.4fr_1fr]"><h2 id="proof-title" className={title}>It can show you where it learned that.</h2><p className="max-w-[44ch] text-lg text-soft">A habit counts when at least two projects show it. A written rule counts when CAD finds the line. These four come from our own projects.</p></div>
           <div className="rise"><Proof /></div>
         </section>
 
         <section aria-labelledby="who-title" className={`${wide} space-y-10 pb-24 sm:space-y-14 sm:pb-36`}>
-          <h2 id="who-title" className={`${title} rise max-w-[18ch]`}>For people who build <span className="text-mat-text">one project after another</span></h2>
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-9 sm:gap-x-5 lg:grid-cols-4">
-            {WHO.map(([name, text, crop]) => <li key={name} className="rise space-y-3.5"><div className="plot aspect-[4/5] rounded-[22px]"><House crop={crop} /></div><h3 className="text-lg leading-tight sm:text-[21px]">{name}</h3><p className="-mt-1.5 text-soft">{text}</p></li>)}
-          </ul>
+          <h2 id="who-title" className={`${title} rise max-w-[18ch]`}>For people who build one project after another.</h2>
+          <div className="rise"><People /></div>
         </section>
 
         <section aria-labelledby="check-title" className="p-2.5">
           <div className="overflow-hidden rounded-[28px] bg-[#073d2d] text-white">
             <div className={`${wide} grid gap-x-16 gap-y-12 py-20 sm:py-32 lg:grid-cols-[1fr_1.1fr]`}>
-              <div className="flex flex-col justify-between gap-10"><h2 id="check-title" className={`${title} rise max-w-[11ch]`}>It checks before it says done.</h2><div className="max-lg:hidden"><Mascot height={300} /></div></div>
+              <div className="flex flex-col justify-between gap-10"><h2 id="check-title" className={`${title} rise max-w-[11ch]`}>It checks before it says done.</h2><figure className="looked relative w-44 overflow-hidden rounded-[22px] sm:w-56 lg:w-64">
+                <img src="/work/made-phone.webp" alt="The barber shop app on a phone, as CAD sees it when it checks" width={590} height={1279} loading="lazy" className="h-auto w-full" />
+                <span aria-hidden="true" className="scan" />
+              </figure></div>
               <ol className="self-end">
                 {CHECKS.map(([name, text]) => (
                   <li key={name} className="rise flex gap-5 border-t border-white/20 py-6 last:border-b sm:py-7">
@@ -128,7 +124,7 @@ export default async function Home() {
         </section>
 
         <section aria-labelledby="safe-title" className={`${wide} grid gap-x-16 gap-y-12 py-24 sm:py-36 lg:grid-cols-[1fr_1.1fr]`}>
-          <h2 id="safe-title" className={`${title} rise max-w-[10ch]`}>Your work <span className="text-mat-text">stays yours.</span></h2>
+          <h2 id="safe-title" className={`${title} rise max-w-[10ch]`}>Your work stays yours.</h2>
           <dl className="space-y-10">{SAFE.map(([name, text]) => <div key={name} className="rise space-y-2"><dt className="text-[clamp(22px,2.3vw,30px)] leading-tight font-semibold tracking-[-0.04em]">{name}</dt><dd className="max-w-[48ch] text-[17px] text-soft">{text}</dd></div>)}</dl>
         </section>
 
@@ -146,7 +142,7 @@ export default async function Home() {
       </main>
 
       <footer className="p-2.5">
-        <div className="plot rounded-[28px]">
+        <div className="plot last-house rounded-[28px]">
           <div className="absolute inset-0 -z-10"><Street built={1} /></div>
           <div className="on flex flex-col items-center px-5 pt-20 pb-[min(31vw,440px,42svh)] text-center max-sm:pb-[74vw] sm:pt-28">
             <h2 className="text-[clamp(40px,7vw,96px)] leading-[0.96] tracking-[-0.055em]">Put up your next one.</h2>

@@ -18,7 +18,7 @@ async function get(path: string, raw = false): Promise<Response> {
     method: "GET",
     signal: AbortSignal.timeout(30_000),
     headers: { accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "user-agent": "cad" },
-  });
+  }).catch(() => { throw new GitHubError("GitHub could not be reached. Try again in a minute."); });
   if (response.ok) return response;
   if (response.status === 404) throw new GitHubError("GitHub has nothing by that name.");
   if (response.status === 403 || response.status === 429) throw new GitHubError("GitHub refused, or the hourly limit is used up. Try again later.");

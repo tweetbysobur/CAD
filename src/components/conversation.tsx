@@ -6,6 +6,7 @@ import Markdown from "react-markdown";
 import { apply, type Part, type Turn } from "@/lib/turn";
 import { Icon } from "./icons";
 import { forgetIdea, keptIdea } from "./idea";
+import { StepMark } from "./step-mark";
 import { Street } from "./street";
 
 const EVENTS = ["rules", "text", "retry", "tool_start", "tool_end", "end"];
@@ -31,6 +32,7 @@ export function Conversation({ id, initial, projectId, opens = false, result, pl
   const [sending, setSending] = useState(false);
   const [pictures, setPictures] = useState<string[]>([]);
   const [over, setOver] = useState(false);
+  const [justDone, setJustDone] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   const following = turns.find((t) => t.status === "running")?.id;
@@ -42,7 +44,7 @@ export function Conversation({ id, initial, projectId, opens = false, result, pl
       source.addEventListener(type, (e) => {
         const data = JSON.parse(e.data);
         setTurns((all) => all.map((t) => (t.id === following ? apply(t, { type, data }) : t)));
-        if (type === "end") source.close();
+        if (type === "end") { source.close(); setJustDone(true); }
         // The plan on this page comes from the server, so ask again when CAD changed it.
         if (type === "end" || (type === "tool_end" && /^(Adding \d+ step|Step \d+:)/.test(data.label ?? ""))) router.refresh();
       });
@@ -99,7 +101,7 @@ export function Conversation({ id, initial, projectId, opens = false, result, pl
   const live = following ? progress(plan, turns.at(-1)!) : undefined;
   return (
     <div className={opens ? "" : "space-y-10"}>
-      {!following && result}
+      {!following && (justDone ? <div className="just-done">{result}</div> : result)}
       {live && (
         <section aria-label="How far CAD is" className={plan.length ? "grid gap-6 lg:grid-cols-[1.25fr_1fr] lg:gap-8" : ""}>
           <div className="plot flex min-h-72 flex-col items-start justify-between gap-4 rounded-[24px] p-4 sm:min-h-96 sm:p-5">
@@ -116,7 +118,7 @@ export function Conversation({ id, initial, projectId, opens = false, result, pl
               {plan.map((s, i) => { const done = live.finished.has(String(i + 1)), next = !done && !plan.slice(0, i).some((_, k) => !live.finished.has(String(k + 1)));
                 return (
                   <li key={i} className={`flex items-start gap-3 py-2.5 transition-colors duration-300 ${done ? "text-soft" : next ? "font-medium" : "text-soft"}`}>
-                    <svg viewBox="0 0 24 24" className="mt-0.5 size-5 shrink-0" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" strokeWidth="1.75" className={`transition-colors duration-300 ${done ? "fill-mat stroke-mat" : next ? "stroke-mat" : "stroke-line"}`} /><path d="M7.500 12.500 10.800 15.600 16.500 9" pathLength={1} strokeWidth="2.200" stroke="#fff" style={{ strokeDasharray: 1, strokeDashoffset: done ? 0 : 1, transition: "stroke-dashoffset 320ms var(--ease-move) 120ms" }} />{next && <circle cx="12" cy="12" r="4" className="fill-mat" />}</svg>
+                    <StepMark done={done} now={next} />
                     <span className="min-w-0">{s.title}<span className="sr-only">{done ? ", done" : next ? ", now" : ""}</span></span>
                   </li>); })}
             </ol>
@@ -124,11 +126,11 @@ export function Conversation({ id, initial, projectId, opens = false, result, pl
         </section>
       )}
       {turns.map((t) => <TurnView key={t.id} turn={t} />)}
-      {!following && <form onSubmit={(e) => { e.preventDefault(); void send(); }} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void attach(e.dataTransfer.files); }}
-        className={`sheet p-2.5 text-left focus-within:ring-2 focus-within:ring-mat ${over ? "ring-2 ring-mat" : "ring-1 ring-line"} ${opens ? "" : "sticky bottom-[max(16px,env(safe-area-inset-bottom))]"}`}>
+      {!following && <div className={opens ? "" : "sticky bottom-0 -mx-1 bg-linear-to-t from-paper from-70% to-transparent px-1 pt-8 pb-[max(16px,env(safe-area-inset-bottom))]"}><form onSubmit={(e) => { e.preventDefault(); void send(); }} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void attach(e.dataTransfer.files); }}
+        className={`sheet p-2.5 text-left focus-within:ring-2 focus-within:ring-mat ${over ? "ring-2 ring-mat" : "ring-1 ring-line"}`}>
         {pictures.length > 0 && (
           <ul className="flex flex-wrap gap-2 px-1 pt-1 pb-2.5" aria-label="Pictures you send along">{pictures.map((p, i) => (
-            <li key={i} className="relative"><img src={p} alt={`Picture ${i + 1}`} className="size-20 rounded-[10px] object-cover object-top" />
+            <li key={p.slice(-60)} className="pop relative"><img src={p} alt={`Picture ${i + 1}`} className="size-20 rounded-[10px] object-cover object-top" />
               <button type="button" aria-label={`Take out picture ${i + 1}`} onClick={() => setPictures((now) => now.filter((_, k) => k !== i))} className="absolute top-0 right-0 grid size-8 place-items-center rounded-tr-[10px] rounded-bl-[10px] bg-ink text-white hover:bg-mat"><Icon name="close" size={16} /></button></li>))}
           </ul>
         )}
@@ -139,10 +141,10 @@ export function Conversation({ id, initial, projectId, opens = false, result, pl
         <textarea id="instruction" rows={opens ? 2 : 1} maxLength={8000} value={text} onChange={(e) => setText(e.target.value)}
           onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); void attach(e.clipboardData.files); } }}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); void send(); } }}
-          placeholder={opens ? "Describe your app" : turns.length ? "Ask for a change" : "Tell CAD what to do"} className="field-sizing-content max-h-60 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2.5 text-[17px] leading-snug outline-none" />
+          placeholder={opens ? "Describe your app" : turns.length ? "Ask for a change" : "Write it here"} className="field-sizing-content max-h-60 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2.5 text-[17px] leading-snug outline-none" />
         <button className="btn shrink-0" disabled={!text.trim() || sending}>{opens ? (sending ? "Starting" : "Build it") : "Send"}</button>
         </div>
-      </form>}
+      </form></div>}
       <p role="alert" className="mt-2 text-bad empty:hidden">{problem}</p>
       {!opens && <div ref={foot} />}
     </div>
@@ -161,10 +163,10 @@ function progress(plan: Step[], turn: Turn) {
 }
 
 function PartView({ part: p }: { part: Part }) {
-  if (p.type === "text") return <div className="prose text-base max-w-prose wrap-anywhere"><Markdown>{p.text}</Markdown></div>;
+  if (p.type === "text") return <div className="settle prose text-base max-w-prose wrap-anywhere"><Markdown>{p.text}</Markdown></div>;
   return (
-    <div className="flex items-start gap-3 text-sm">
-      <span className={`mt-1.5 size-2 shrink-0 rounded-full ${p.state === "failed" ? "bg-bad" : p.state === "ok" ? "bg-mat-text" : "bg-edge"}`} />
+    <div className="settle flex items-start gap-3 text-sm">
+      <span className={`mt-1.5 size-2 shrink-0 rounded-full ${p.state === "failed" ? "bg-bad" : p.state === "ok" ? "bg-mat-text" : "beat bg-mat-text"}`} />
       <span className="min-w-0 flex-1 wrap-anywhere">{p.label}{p.state === "running" && <span className="text-soft">, in progress</span>}{p.state === "failed" && <span className="text-bad">. Failed: {p.problem}</span>}
         {p.detail && <details className="answer mt-1"><summary className="more">Output</summary><pre className="mt-2 max-h-80 overflow-auto rounded-[10px] bg-desk p-3 font-mono text-xs whitespace-pre-wrap">{p.detail}</pre></details>}
       </span>

@@ -40,7 +40,7 @@ export function Nav({ name }: { name: string }) {
         <button className="-ml-2 grid size-11 place-items-center rounded-[10px] active:bg-mat-pale" aria-label="Open the menu" onClick={() => drawer.current?.showModal()}><Icon name="menu" size={24} /></button>
         <Link href="/" className="flex min-h-11 items-center gap-2 font-semibold"><Mark size={28} /> CAD</Link>
       </header>
-      <dialog ref={drawer} aria-label="Menu" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()} className="drawer m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-desk text-ink">
+      <dialog ref={drawer} aria-label="Menu" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()} className="menu-drawer m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-desk text-ink">
         <Panel name={name} />
       </dialog>
     </>

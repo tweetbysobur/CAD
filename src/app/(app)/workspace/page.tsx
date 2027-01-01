@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
           <h2>Earlier</h2>
           <ul className="rows">{talks.map((t) => (
             <li key={t.id}><Link href={`/workspace/${t.id}`} className="group flex min-h-18 items-center gap-4 py-3">
-              <span className="min-w-0 flex-1"><span className="block truncate text-base font-medium transition-colors duration-150 group-hover:text-mat-text">{t.name ?? t.title}</span><span className="block truncate text-soft">{t.name ? t.title : "No project"}, {DAY.format(t.updated_at)}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-base font-medium transition-colors duration-150 group-hover:text-mat-text">{t.name ?? t.title}</span><span className="block truncate text-soft">{t.name ? t.title.replace(/\.$/, "") : "No project"}, {DAY.format(t.updated_at)}</span></span>
               {t.status && <RunStatus status={t.status} />}
             </Link></li>))}</ul>
         </section>

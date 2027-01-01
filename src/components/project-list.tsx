@@ -17,11 +17,11 @@ export function ProjectList({ projects }: { projects: Project[] }) {
       {seen.length > 0 && (
         <ul className="grid gap-4 sm:grid-cols-2 sm:gap-5">
           {seen.map((p, i) => (
-            <li key={p.id} className={`min-w-0 ${i === 0 && seen.length % 2 ? "sm:col-span-2" : ""}`}>
+            <li key={p.id} className={`rise min-w-0 ${i === 0 && seen.length % 2 ? "sm:col-span-2" : ""}`}>
               <Link href={`/projects/${p.id}`} className="card group block p-2">
                 <Same name={`app-${p.id}`}><span className={`relative block overflow-hidden rounded-[14px] bg-desk ${i === 0 && seen.length % 2 ? "aspect-[16/10] sm:aspect-[16/8]" : "aspect-[16/10]"}`}>{picture(p)}</span></Same>
                 <span className="flex items-start gap-3 px-3 pt-4 pb-3">
-                  <span className="min-w-0 flex-1 space-y-1"><span className="block truncate text-xl leading-tight font-semibold tracking-[-0.035em]">{p.name}</span><span className="line-clamp-2 block text-soft">{p.goal}</span><span className="block pt-1.5"><RunStatus status={stage(p)} /></span></span>
+                  <span className="min-w-0 flex-1 space-y-1"><span className="block truncate text-xl leading-tight font-semibold tracking-[-0.035em]">{p.name}</span><span className="line-clamp-2 text-soft">{p.goal}</span><span className="block pt-1.5"><RunStatus status={stage(p)} /></span></span>
                   <Icon name="open" className="mt-0.5 text-edge transition-colors duration-150 group-hover:text-mat-text" />
                 </span>
               </Link>
