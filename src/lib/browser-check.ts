@@ -31,6 +31,13 @@ function measure(phone) {
     say(shown.filter((e) => { const r = e.getBoundingClientRect(); return e.matches("a[href],button,input,select,textarea,label,h1,h2,h3,p,li,td,th") && r.left < innerWidth && r.right > innerWidth + 4 && !e.closest("[aria-hidden=true]") && !scrolls(e); }).map(name), "Cut off at the right edge of the screen");
   }
 
+  // A heading that takes the focus as the page opens stands there in a coloured box.
+  const marked = document.activeElement;
+  if (marked && marked !== document.body && !marked.matches("a[href],button,input,select,textarea") && marked.matches(":focus-visible") && getComputedStyle(marked).outlineStyle !== "none") out.push("Marked with a focus box as soon as the page opens: " + name(marked) + ". Move the focus only after the person has done something");
+  const bar = shown.filter((e) => e.matches("header a[href], header button, nav a[href], nav button") && e.getBoundingClientRect().top < 120 && !["fixed", "sticky"].includes(getComputedStyle(e).position)).map((e) => ({ e, r: e.getBoundingClientRect() }));
+  const middle = (r) => (r.top + r.bottom) / 2, lead = bar[0];
+  if (lead) say(bar.filter((b) => b.r.top < lead.r.bottom && b.r.bottom > lead.r.top && Math.abs(middle(b.r) - middle(lead.r)) > 5).map((b) => name(b.e) + " (" + Math.round(Math.abs(middle(b.r) - middle(lead.r))) + "px)"), "Not on one line with " + name(lead.e) + " in the top bar");
+
   const pen = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
   const rgba = (c) => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = c; pen.fillRect(0, 0, 1, 1); const d = pen.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
   const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);

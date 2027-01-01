@@ -67,7 +67,8 @@ export async function judgePage(c: Asker, page: { wide?: string; phone?: string 
   if (!own.length) return undefined;
   const parts = [`Picture 1${own.length > 1 ? " is the new page on a wide screen, picture 2 the same page on a phone" : " is the new page"}.`,
     inspiration.length && `The next ${inspiration.length} the person sent as what they want. The new page must clearly follow it.`,
-    theirs.length && `The last ${theirs.length} are from this person's own earlier work. The new page must have the same quality and the same way of making things, with its own subject and colour.`].filter(Boolean).join(" ");
+    theirs.length && `The last ${theirs.length} are from this person's own earlier work. The new page must have the same quality and the same way of making things, with its own subject and colour.`,
+    inspiration.length + theirs.length > 0 && `Only picture 1${own.length > 1 ? " and 2 show" : " shows"} the new page. Every later picture is another product: never report or ask to change a name, button or list that stands only there.`].filter(Boolean).join(" ");
   const text = await ask(c, "look", `You are the art director who decides whether this ships. ${parts}
 The product: ${brief.goal}
 ${brief.rules.length ? `The person's design rules:\n${brief.rules.map((r) => `- ${r.statement}`).join("\n")}\n` : ""}
