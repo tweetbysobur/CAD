@@ -12,8 +12,6 @@ Your workflow. Your way of building.
 - **Built for:** [Fly.io Hack-mas](https://fly.io/hackmas) 2026, on Sprites, with Sprites connectors
 - **Talk to us:** [X](https://x.com/tweetbysobur), [Telegram](https://t.me/tweetbysobur) or [email](mailto:tweetbysobur@gmail.com)
 
-> The website still runs an older version. What you read here is the code in this repository.
-
 ## Explain it like I am seven
 
 Imagine you love building houses with blocks. All your houses have a green roof and a round window, because you like them that way.
