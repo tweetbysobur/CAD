@@ -148,7 +148,7 @@ export default async function Home() {
       <footer className="p-2.5">
         <div className="plot rounded-[28px]">
           <div className="absolute inset-0 -z-10"><Street built={1} /></div>
-          <div className="on flex flex-col items-center px-5 pt-20 pb-[min(31vw,440px)] text-center max-sm:pb-[74vw] sm:pt-28">
+          <div className="on flex flex-col items-center px-5 pt-20 pb-[min(31vw,440px,42svh)] text-center max-sm:pb-[74vw] sm:pt-28">
             <h2 className="text-[clamp(40px,7vw,96px)] leading-[0.96] tracking-[-0.055em]">Put up your next one.</h2>
             <Link href={action.href} className="btn mt-8 min-h-13 rounded-[14px] px-7 text-[17px]">{action.text}</Link>
           </div>

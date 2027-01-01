@@ -55,7 +55,8 @@ export function Conversation({ id, initial, projectId, opens = false, result, pl
   }, [following, router]);
 
   useEffect(() => {
-    const near = document.documentElement.scrollHeight - window.innerHeight - window.scrollY < 240;
+    // Someone at the top is watching the house and the plan. Only a reader who went down to the log is taken along.
+    const near = window.scrollY > 80 && document.documentElement.scrollHeight - window.innerHeight - window.scrollY < 240;
     if (turns.length && near) foot.current?.scrollIntoView({ block: "end" });
   }, [turns]);
 
