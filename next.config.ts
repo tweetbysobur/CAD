@@ -12,6 +12,10 @@ const config: NextConfig = {
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "same-origin" },
       ],
+    }, {
+      // The drawings keep their names, so a browser may hold them for a day and then ask again.
+      source: "/:picture(.*\\.webp)",
+      headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
     }];
   },
 };

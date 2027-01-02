@@ -76,7 +76,7 @@ export default async function Home() {
           <Story panels={[
             <div key="work" className="mt-3 space-y-5">
               <p className="text-balance text-soft">Choose the projects you are proud of on GitHub.</p>
-              <div className="grid grid-cols-2 gap-3">{[["rua", "RUA", 625], ["tansa", "TANSA", 519]].map(([file, name, h]) => <figure key={file} className="space-y-2"><img src={`/work/${file}.webp`} alt={`The front page of ${name}`} width={1000} height={h} className="aspect-square h-auto w-full rounded-[12px] object-cover ring-1 ring-line" /><figcaption className="font-medium">{name}</figcaption></figure>)}</div>
+              <div className="grid grid-cols-2 gap-3">{[["rua", "RUA", 625], ["tansa", "TANSA", 519]].map(([file, name, h]) => <figure key={file} className="space-y-2"><img src={`/work/${file}.webp`} alt={`The front page of ${name}`} loading="lazy" width={1000} height={h} className="aspect-square h-auto w-full rounded-[12px] object-cover ring-1 ring-line" /><figcaption className="font-medium">{name}</figcaption></figure>)}</div>
             </div>,
             <div key="rules" className="mt-3 space-y-5">
               <p className="text-balance text-soft">Your habits become short rules. You can change any of them.</p>
@@ -89,7 +89,7 @@ export default async function Home() {
             </div>,
             <div key="open" className="mt-3 space-y-5">
               <p className="text-balance text-soft">It runs on its own address. CAD has already used it in a browser.</p>
-              <img src="/work/made.webp" alt="A booking app for a barber shop, built by CAD" width={1440} height={900} className="h-auto w-full rounded-[12px] ring-1 ring-line" />
+              <img src="/work/made.webp" alt="A booking app for a barber shop, built by CAD" loading="lazy" width={1440} height={900} className="h-auto w-full rounded-[12px] ring-1 ring-line" />
             </div>,
           ]} />
         </section>
