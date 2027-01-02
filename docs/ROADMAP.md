@@ -33,5 +33,7 @@ Builds 1 to 4 had the goal "A task management SaaS for small teams". Builds 5 to
 | 11 | The same request. 17 tests pass, booking and cancelling work. It read past projects, but drew its scene like a stick figure and put the form in a bordered box | CAD sees its pages, compares them with the person's own, has a drawing tool, and must pass a check of every rule |
 | 12 | The same request, on 31 December. Stopped at the limit of 180 turns. The form was cut off on phones, and the page still said it was ready | Work can go on longer, the check measures what is cut off, and the page tells the truth |
 | 13 | The same request. Finished by itself, also after the server was stopped on purpose in the middle. But the page was plain, with no picture and no services to book | Pictures are saved in full size, rules are read for their purpose, and the check asks plain questions |
+| 14, 15 | The same request, two more tries. We stopped both, after 5 and 11 minutes | Drawings start from ready things in true size, an app starts from a tried first screen, and CAD works by the person's own written skills |
+| 16 | The same request. Finished by itself in 33 minutes, with 13 passing tests and its own street. This is the app on the front page. We then asked for five changes, mostly about where the picture and the words sit on a phone | The check measures words against the picture behind them, and finds a focus box on open and a top bar out of line |
 
 The apps are first versions. None has teams or billing.
